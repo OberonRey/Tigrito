@@ -1,6 +1,6 @@
 [package]
 name = "tigrito"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Quita las Content Credentials (C2PA) y la marca de IA de fotos JPG sin recomprimirlas"
 authors = ["Nicolas Matias Fuentes Hernandez"]
