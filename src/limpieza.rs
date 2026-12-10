@@ -99,7 +99,8 @@ impl Analisis {
     pub fn descripcion(&self) -> String {
         let mut partes = Vec::new();
         if self.segmentos_c2pa > 0 {
-            partes.push(format!("C2PA ({} bloques)", self.segmentos_c2pa));
+            let n = self.segmentos_c2pa;
+            partes.push(format!("C2PA ({n} {})", if n == 1 { "bloque" } else { "bloques" }));
         }
         if self.xmp_ia || self.xmp_extendido_ia {
             partes.push("marca IA en XMP".to_string());

@@ -22,10 +22,17 @@ fn main() -> eframe::Result {
             .with_drag_and_drop(true),
         ..Default::default()
     };
+    // Fotos o carpetas recibidas al abrir: "Abrir con", arrastrar sobre el .exe
+    // o desde la línea de comandos.
+    let iniciales: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
     eframe::run_native(
         "Tigrito",
         opciones,
-        Box::new(|_| Ok(Box::new(App::default()))),
+        Box::new(|cc| {
+            let mut app = App::default();
+            app.agregar(iniciales, &cc.egui_ctx);
+            Ok(Box::new(app))
+        }),
     )
 }
 

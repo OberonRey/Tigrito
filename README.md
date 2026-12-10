@@ -1,67 +1,80 @@
 # Tigrito
 
-**Tigrito** es una aplicación de escritorio, escrita en Rust, que quita de tus fotos JPG los metadatos que hacen que Instagram (y otras redes de Meta) les pongan la etiqueta **"Información de IA"**.
+**English** · [Español](README.es.md)
 
-Cuando editas en Photoshop o Lightroom con herramientas generativas (Relleno generativo, Eliminar generativo, Firefly), Adobe guarda en el archivo:
+**Tigrito** is a small Windows desktop app, written in Rust, that removes the metadata that makes Instagram (and other Meta apps) show the **"AI info"** label on your JPG photos.
 
-- **Content Credentials (C2PA):** un manifiesto firmado que dice que la foto se editó con IA.
-- **`DigitalSourceType` de IPTC en el XMP:** un campo con valores como `compositeWithTrainedAlgorithmicMedia`.
+**[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)**: a single `.exe`, no installation needed.
 
-Esta app quita esas dos marcas. **No toca la imagen:** los datos de los píxeles se copian byte a byte, sin recomprimir, así que la calidad queda idéntica. El resto de los metadatos (EXIF, perfil de color, copyright) se mantiene.
+![Tigrito window listing photos: some clean, some with AI marks](docs/captura.png)
 
-## Uso
+*The interface is in Spanish.*
 
-1. Abre `tigrito.exe`.
-2. Arrastra fotos o carpetas a la ventana, o usa **Agregar fotos…** / **Agregar carpeta…**.
-3. La lista muestra qué fotos están limpias y cuáles tienen marca de IA.
-4. Elige dónde guardar:
-   - **En una subcarpeta `sin-ia`** (recomendado): los originales no se tocan.
-   - **Reemplazando los originales.**
-5. Pulsa **Quitar marcas de IA**.
+## Why?
 
-Solo se guardan las fotos que tenían marca. Al agregar una carpeta no se revisan sus subcarpetas.
+If you remove a wire or a spot with **Generative Remove** in Lightroom or **Generative Fill** in Photoshop, Instagram may label your whole photo as "made with AI", even though it is a real photograph. That happens because Adobe writes into the file:
 
-## Cómo funciona
+- **Content Credentials (C2PA):** a signed manifest saying the photo was edited with AI.
+- **IPTC `DigitalSourceType` in the XMP:** a field with values such as `compositeWithTrainedAlgorithmicMedia`.
 
-Un JPEG es una lista de segmentos (metadatos) seguida de los datos de imagen comprimidos. La app:
+Tigrito removes both. **The image itself is untouched:** the pixel data is copied byte for byte, with no recompression, so quality is identical. All other metadata (EXIF, color profile, copyright) is kept.
 
-1. Recorre los segmentos hasta el inicio de los datos de imagen (marcador SOS).
-2. Borra los segmentos **APP11** que contienen cajas **JUMBF** de un manifiesto **C2PA**, incluidos los de continuación.
-3. En el **XMP** (APP1) borra `DigitalSourceType` solo si su valor indica IA (`trainedAlgorithmicMedia`, `compositeWithTrainedAlgorithmicMedia`, `algorithmicMedia`, `compositeSynthetic`). Si la marca está en el XMP extendido, se quita ese bloque entero.
-4. Copia los datos de imagen tal cual.
-5. Verifica el resultado: vuelve a analizarlo, comprueba que no quedan marcas y que los datos de imagen son idénticos. Si algo no cuadra, no guarda nada.
-6. Escribe primero un archivo temporal y lo renombra al final, para que una foto nunca quede a medias.
+## Usage
 
-La lógica está en [`src/limpieza.rs`](src/limpieza.rs) y la ventana (hecha con [egui](https://github.com/emilk/egui)) en [`src/main.rs`](src/main.rs).
+1. Open `tigrito.exe`.
+2. Drag photos or folders into the window, or use **Agregar fotos…** (add photos) / **Agregar carpeta…** (add folder). You can also drop photos onto the `.exe` or use "Open with".
+3. The list shows which photos are clean (*Limpia*) and which have an AI mark (*Tiene marca de IA*).
+4. Choose where to save:
+   - **In a `sin-ia` subfolder** (recommended): your originals are not modified.
+   - **Replacing the originals.**
+5. Click **Quitar marcas de IA** (remove AI marks).
 
-## Compilar
+Only photos that had a mark are saved. Adding a folder does not include its subfolders.
 
-Necesitas [Rust](https://rustup.rs/) 1.85 o superior.
+Windows may show "Windows protected your PC" because the executable is not code-signed. Click **More info → Run anyway**.
+
+## How it works
+
+A JPEG is a list of segments (metadata) followed by the compressed image data. Tigrito:
+
+1. Walks the segments up to the start of the image data (the SOS marker).
+2. Removes the **APP11** segments holding **JUMBF** boxes of a **C2PA** manifest, including continuation segments.
+3. In the **XMP** (APP1), removes `DigitalSourceType` only when its value means AI (`trainedAlgorithmicMedia`, `compositeWithTrainedAlgorithmicMedia`, `algorithmicMedia`, `compositeSynthetic`). If the mark is in the extended XMP, that block is removed entirely.
+4. Copies the image data as is.
+5. Verifies the result: re-analyzes it and checks that no marks are left and the image data is identical. If anything is off, nothing is saved.
+6. Writes a temporary file first and renames it at the end, so a photo is never left half-written.
+
+The logic lives in [`src/limpieza.rs`](src/limpieza.rs) and the window (built with [egui](https://github.com/emilk/egui)) in [`src/main.rs`](src/main.rs).
+
+## Building
+
+You need [Rust](https://rustup.rs/) 1.85 or newer.
 
 ```sh
 cargo build --release
 ```
 
-El ejecutable queda en `target/release/tigrito.exe`.
+The executable ends up in `target/release/tigrito.exe`.
 
-## Pruebas
+## Tests
 
 ```sh
 cargo test
 ```
 
-Para probar con fotos reales (guarda las limpias en `<carpeta>/sin-ia`):
+To test with real photos (clean copies go to `<folder>/sin-ia`):
 
 ```sh
-TIGRITO_FOTOS=/ruta/a/fotos cargo test --release -- --ignored --nocapture
+TIGRITO_FOTOS=/path/to/photos cargo test --release -- --ignored --nocapture
 ```
 
-## Límites
+## Limitations
 
-- Solo JPG. En PNG, HEIC o WebP el C2PA va guardado de otra forma.
-- Quita la marca que se lee en los metadatos. Meta también puede usar otros métodos para detectar contenido generado por IA.
-- Si vuelves a exportar la foto desde Photoshop con Content Credentials activadas, la marca vuelve a aparecer.
+- JPG only. PNG, HEIC and WebP store C2PA differently.
+- It removes the marks stored in the metadata. Meta may also use other methods to detect AI-generated content.
+- If you export the photo again from Photoshop with Content Credentials enabled, the mark comes back.
+- Use it responsibly: it is meant for real photos with small retouches, not for passing off AI-generated images as real photographs.
 
-## Licencia
+## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © Nicolas Matias Fuentes Hernandez
