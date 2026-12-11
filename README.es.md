@@ -6,7 +6,11 @@
 
 **[⬇ Descargar la última versión](https://github.com/OberonRey/Tigrito/releases/latest)**: un solo `.exe`, sin instalación.
 
-![Ventana de Tigrito con una lista de fotos: algunas limpias y otras con marca de IA](docs/captura.png)
+| Modo claro | Modo oscuro |
+|---|---|
+| ![Tigrito en modo claro, con una lista de fotos: algunas limpias y otras con marca de IA](docs/captura.png) | ![Tigrito en modo oscuro](docs/captura-oscuro.png) |
+
+Cambia entre modo claro y oscuro con el botón de arriba a la derecha; Tigrito recuerda tu elección.
 
 ## ¿Por qué?
 

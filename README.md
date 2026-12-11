@@ -6,9 +6,11 @@
 
 **[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)**: a single `.exe`, no installation needed.
 
-![Tigrito window listing photos: some clean, some with AI marks](docs/captura.png)
+| Light mode | Dark mode |
+|---|---|
+| ![Tigrito in light mode, listing photos: some clean, some with AI marks](docs/captura.png) | ![Tigrito in dark mode](docs/captura-oscuro.png) |
 
-*The interface is in Spanish.*
+*The interface is in Spanish. Switch between light and dark mode with the button in the top-right corner; Tigrito remembers your choice.*
 
 ## Why?
 
