@@ -1,8 +1,10 @@
 name: Publicar versión
 
-# Al subir una etiqueta "v1.2.3" se compila Tigrito para Windows, Mac y Linux
-# y se publica un release con los tres archivos. Las notas se toman de
-# .github/notas/v1.2.3.md si existe.
+# Al subir una etiqueta "v1.2.3" se compila Tigrito para Windows, Mac y Linux.
+# El release se publica con Windows y Linux en cuanto están listos; la versión
+# de Mac se añade sola cuando termina (GitHub a veces tarda en tener máquinas
+# Mac libres; si ese trabajo se cancela, basta con volver a lanzarlo).
+# Las notas se toman de .github/notas/v1.2.3.md si existe.
 on:
   push:
     tags: ["v*"]
@@ -30,6 +32,7 @@ jobs:
 
   macos:
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -76,10 +79,16 @@ jobs:
           # Firma ad hoc (sin certificado): necesaria para que macOS lo abra.
           codesign --force --deep --sign - "$APP"
           cd dist && ditto -c -k --keepParent Tigrito.app "tigrito-${GITHUB_REF_NAME}-macos.zip" && rm -rf Tigrito.app
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos
-          path: dist/*
+      - name: Añadir al release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Espera a que el release exista (lo crea el trabajo "publicar").
+          for i in $(seq 1 60); do
+            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break
+            sleep 30
+          done
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
 
   linux:
     runs-on: ubuntu-22.04
@@ -115,7 +124,7 @@ jobs:
           path: dist/*
 
   publicar:
-    needs: [windows, macos, linux]
+    needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
