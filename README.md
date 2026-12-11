@@ -1,16 +1,18 @@
+<img src="assets/icono.png" width="72" align="right" alt="Tigrito icon">
+
 # Tigrito
 
 **English** · [Español](README.es.md)
 
-**Tigrito** is a small Windows desktop app, written in Rust, that removes the metadata that makes Instagram (and other Meta apps) show the **"AI info"** label on your JPG photos.
+**Tigrito** is a small desktop app for **Windows, macOS and Linux**, written in Rust, that removes the metadata that makes Instagram (and other Meta apps) show the **"AI info"** label on your photos. It can also remove private data such as your GPS location.
 
-**[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)**: a single `.exe`, no installation needed.
+**[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)**: no installation needed.
 
 | Light mode | Dark mode |
 |---|---|
-| ![Tigrito in light mode, listing photos: some clean, some with AI marks](docs/captura.png) | ![Tigrito in dark mode](docs/captura-oscuro.png) |
+| ![Tigrito in light mode, with a photo's details open](docs/captura.png) | ![Tigrito in dark mode, in English](docs/captura-oscuro.png) |
 
-*The interface is in Spanish. Switch between light and dark mode with the button in the top-right corner; Tigrito remembers your choice.*
+The interface is in English or Spanish, following your system language.
 
 ## Why?
 
@@ -19,44 +21,77 @@ If you remove a wire or a spot with **Generative Remove** in Lightroom or **Gene
 - **Content Credentials (C2PA):** a signed manifest saying the photo was edited with AI.
 - **IPTC `DigitalSourceType` in the XMP:** a field with values such as `compositeWithTrainedAlgorithmicMedia`.
 
-Tigrito removes both. **The image itself is untouched:** the pixel data is copied byte for byte, with no recompression, so quality is identical. All other metadata (EXIF, color profile, copyright) is kept.
+Tigrito removes both. **The image itself is untouched:** the pixel data is copied byte for byte, with no recompression, so quality is identical.
+
+## Features
+
+- **JPG, PNG, WebP and HEIC/HEIF/AVIF.**
+- **Photo details:** click a photo to see a preview and what Tigrito found: how many signed edits the Content Credentials hold, which tool left them (for example *Generate Fill*), who signed them (for example *Adobe Firefly*), plus camera, lens and date.
+- **Optional privacy cleanup:** also removes the **GPS location** (including city and country), the camera and lens **serial numbers**, and the **author's name**. Date, camera, lens and copyright are kept.
+- **Tiger stripes:** one stripe per photo, orange when there is something to remove, green once cleaned.
+- **Light and dark mode**, remembered between sessions.
+- **Update notice:** if there is a newer version on GitHub, a discreet link shows up in the header.
+- Remembers where to save and whether privacy cleanup is on.
 
 ## Usage
 
-1. Open `tigrito.exe`.
-2. Drag photos or folders into the window, or use **Agregar fotos…** (add photos) / **Agregar carpeta…** (add folder). You can also drop photos onto the `.exe` or use "Open with".
-3. The list shows which photos are clean (*Limpia*) and which have an AI mark (*Tiene marca de IA*).
-4. Choose where to save:
-   - **In a `sin-ia` subfolder** (recommended): your originals are not modified.
-   - **Replacing the originals.**
-5. Click **Quitar marcas de IA** (remove AI marks).
+1. Open Tigrito.
+2. Drag photos or folders into the window, or use **Add photos** / **Add folder**. You can also drop photos onto the app icon or use "Open with".
+3. Click a photo to see its details.
+4. Choose where to save (**Save to**):
+   - **"no-ai" subfolder** (recommended): your originals are not modified.
+   - **Replace originals.**
+5. Turn on **Also remove GPS, serial no. and author** if you want.
+6. Click **Remove mark** / **Clean**.
 
-Only photos that had a mark are saved. Adding a folder does not include its subfolders.
+Only photos that had something to remove are saved. Adding a folder does not include its subfolders.
 
-Windows may show "Windows protected your PC" because the executable is not code-signed. Click **More info → Run anyway**.
+### Opening it for the first time
+
+- **Windows** may show "Windows protected your PC" because the app is not code-signed. Click **More info → Run anyway**.
+- **macOS:** unzip, move `Tigrito.app` to Applications, then **right-click → Open** the first time (the app is not notarized by Apple).
+- **Linux:** extract the `.tar.gz` and run `./tigrito`. A `tigrito.desktop` file is included.
 
 ## How it works
 
-A JPEG is a list of segments (metadata) followed by the compressed image data. Tigrito:
+Each format stores metadata differently:
 
-1. Walks the segments up to the start of the image data (the SOS marker).
-2. Removes the **APP11** segments holding **JUMBF** boxes of a **C2PA** manifest, including continuation segments.
-3. In the **XMP** (APP1), removes `DigitalSourceType` only when its value means AI (`trainedAlgorithmicMedia`, `compositeWithTrainedAlgorithmicMedia`, `algorithmicMedia`, `compositeSynthetic`). If the mark is in the extended XMP, that block is removed entirely.
-4. Copies the image data as is.
-5. Verifies the result: re-analyzes it and checks that no marks are left and the image data is identical. If anything is off, nothing is saved.
-6. Writes a temporary file first and renames it at the end, so a photo is never left half-written.
+| Format | Content Credentials (C2PA) | XMP | EXIF |
+|---|---|---|---|
+| JPEG | `APP11` segments (JUMBF) | `APP1` | `APP1` |
+| PNG | `caBX` chunk | `iTXt` chunk | `eXIf` chunk |
+| WebP | `C2PA` chunk | `XMP ` chunk | `EXIF` chunk |
+| HEIC/AVIF | `uuid` box | inside the file | inside the file |
 
-The logic lives in [`src/limpieza.rs`](src/limpieza.rs) and the window (built with [egui](https://github.com/emilk/egui)) in [`src/main.rs`](src/main.rs).
+Tigrito removes the C2PA blocks, removes `DigitalSourceType` from the XMP only when its value means AI (`trainedAlgorithmicMedia`, `compositeWithTrainedAlgorithmicMedia`, `algorithmicMedia`, `compositeSynthetic`) and, with privacy cleanup, removes the GPS, serial number and author entries from EXIF and XMP.
+
+In HEIC/AVIF, data is referenced by absolute position, so nothing is moved: the C2PA box becomes a zero-filled `free` box and the XMP and EXIF are cleaned in place, keeping their length.
+
+After cleaning, Tigrito checks the result: it re-analyzes it, makes sure nothing is left and that the image data is identical. If anything is off, nothing is saved. It writes a temporary file first and renames it at the end, so a photo is never left half-written.
+
+The update check sends a single request to the GitHub API at startup. No data about your photos ever leaves your computer.
+
+## Code
+
+| File | What it does |
+|---|---|
+| [`src/limpieza/`](src/limpieza) | Analysis and cleanup: one module per format, plus XMP, EXIF and C2PA |
+| [`src/main.rs`](src/main.rs) | The window, built with [egui](https://github.com/emilk/egui) |
+| [`src/vista.rs`](src/vista.rs) | Previews (JPEGs are decoded at reduced size) |
+| [`src/textos.rs`](src/textos.rs) | Spanish and English texts |
+| [`src/actualizacion.rs`](src/actualizacion.rs) | New version check |
 
 ## Building
 
-You need [Rust](https://rustup.rs/) 1.85 or newer.
+You need [Rust](https://rustup.rs/) 1.88 or newer.
 
 ```sh
 cargo build --release
 ```
 
-The executable ends up in `target/release/tigrito.exe`.
+On Linux you also need: `libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev`.
+
+Pushing a `v*` tag makes GitHub Actions build the Windows, macOS and Linux versions and publish the release.
 
 ## Tests
 
@@ -72,7 +107,7 @@ TIGRITO_FOTOS=/path/to/photos cargo test --release -- --ignored --nocapture
 
 ## Limitations
 
-- JPG only. PNG, HEIC and WebP store C2PA differently.
+- Some cameras also store the serial number inside their private *MakerNote* block; that one is not removed.
 - It removes the marks stored in the metadata. Meta may also use other methods to detect AI-generated content.
 - If you export the photo again from Photoshop with Content Credentials enabled, the mark comes back.
 - Use it responsibly: it is meant for real photos with small retouches, not for passing off AI-generated images as real photographs.

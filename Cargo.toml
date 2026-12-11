@@ -1,18 +1,27 @@
 [package]
 name = "tigrito"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
-description = "Quita las Content Credentials (C2PA) y la marca de IA de fotos JPG sin recomprimirlas"
+rust-version = "1.88"
+description = "Quita las Content Credentials (C2PA) y la marca de IA de tus fotos sin recomprimirlas"
 authors = ["Nicolas Matias Fuentes Hernandez"]
 license = "MIT"
 readme = "README.md"
 
 [dependencies]
 eframe = { version = "0.38.0", features = ["persistence"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "webp"] }
+jpeg-decoder = { version = "0.3.2", default-features = false }
+miniz_oxide = "0.9.1"
 regex = "1.13.2"
 rfd = "0.18.0"
+sys-locale = "0.3.2"
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls"] }
 
 [profile.release]
 strip = true
 lto = true
 codegen-units = 1
+
+[target."cfg(windows)".build-dependencies]
+winresource = "0.1.34"
