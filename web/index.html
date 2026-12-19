@@ -14,7 +14,7 @@
 <body>
 
 <header>
-  <div class="columna">
+  <div class="contenedor">
     <a class="marca" href="./"><img src="icono-256.png" alt="">Tigrito</a>
     <nav>
       <a class="ocultable" href="limpiar.html"><span lang="es">Usar en el navegador</span><span lang="en">Use in browser</span></a>
@@ -29,67 +29,72 @@
 </header>
 
 <main>
-  <div class="columna portada">
-    <h1>
-      <span lang="es">Quita la marca de IA de tus fotos retocadas.</span>
-      <span lang="en">Remove the AI mark from your retouched photos.</span>
-    </h1>
-    <p class="suave">
-      <span lang="es">Si borras un cable o una mancha con las herramientas generativas de Lightroom o Photoshop, Instagram puede marcar la foto como «Información de IA», aunque sea una foto real. Hice Tigrito para quitar esa marca sin tocar la imagen.</span>
-      <span lang="en">If you remove a wire or a spot with Lightroom or Photoshop's generative tools, Instagram may tag the photo as “AI info”, even though it's a real photo. I made Tigrito to remove that mark without touching the image.</span>
-    </p>
-
-    <div class="descarga-principal">
-      <a class="boton principal" id="boton-principal" href="#descargar">
-        <span lang="es">Descargar</span><span lang="en">Download</span>
-      </a>
-      <span class="detalle" id="detalle-principal"></span>
+  <div class="contenedor inicio">
+    <div>
+      <h1>
+        <span lang="es">Quita la marca de IA de tus fotos retocadas</span>
+        <span lang="en">Remove the AI mark from your retouched photos</span>
+      </h1>
+      <p class="suave">
+        <span lang="es">Si borras un cable o una mancha con las herramientas generativas de Lightroom o Photoshop, Instagram puede marcar la foto como «Información de IA», aunque sea una foto real. Hice Tigrito para quitar esa marca sin tocar la imagen.</span>
+        <span lang="en">If you remove a wire or a spot with Lightroom or Photoshop's generative tools, Instagram may tag the photo as “AI info”, even though it's a real photo. I made Tigrito to remove that mark without touching the image.</span>
+      </p>
+      <div class="descarga-principal">
+        <a class="boton principal" id="boton-principal" href="#descargar">
+          <span lang="es">Descargar</span><span lang="en">Download</span>
+        </a>
+        <span class="detalle" id="detalle-principal"></span>
+      </div>
+      <p class="pequeno">
+        <span lang="es"><a href="limpiar.html">O úsalo en el navegador</a>, sin instalar nada · <a href="#descargar">Mac y Linux</a></span>
+        <span lang="en"><a href="limpiar.html">Or use it in your browser</a>, nothing to install · <a href="#descargar">Mac and Linux</a></span>
+      </p>
     </div>
-    <p class="pequeno" id="alternativas">
-      <span lang="es"><a href="#descargar">Otras versiones</a> · <a href="limpiar.html">o úsalo en el navegador, sin instalar nada</a></span>
-      <span lang="en"><a href="#descargar">Other versions</a> · <a href="limpiar.html">or use it in your browser, nothing to install</a></span>
-    </p>
-
-    <figure>
-      <img src="captura.png" alt="Ventana de Tigrito con una lista de fotos y los detalles de una de ellas">
-      <figcaption>
-        <span lang="es">Tigrito muestra qué fotos tienen la marca, qué herramienta la dejó y qué se va a quitar.</span>
-        <span lang="en">Tigrito shows which photos carry the mark, which tool left it and what will be removed.</span>
-      </figcaption>
-    </figure>
+    <img class="icono-portada" src="icono.png" alt="Icono de Tigrito: un gato limpiando una foto">
   </div>
 
-  <section>
-    <div class="columna">
-      <h2><span lang="es">Por qué pasa</span><span lang="en">Why it happens</span></h2>
-      <p lang="es">Al exportar, Adobe guarda dentro del archivo unas <em>Content Credentials</em> (C2PA) y un campo IPTC que dicen que la imagen es una composición con IA generativa. Instagram los lee y pone la etiqueta. Exportar con «solo copyright» en metadatos no basta: ese bloque se sigue guardando. <a href="ayuda.html">Más detalles y preguntas frecuentes</a>.</p>
-      <p lang="en">When exporting, Adobe stores <em>Content Credentials</em> (C2PA) and an IPTC field inside the file saying the image is a composite with generative AI. Instagram reads them and applies the label. Exporting with “copyright only” metadata isn't enough: that block is still written. <a href="help.html">More details and FAQ</a>.</p>
+  <div class="contenedor">
+    <div class="galeria">
+      <img src="captura.png" alt="Tigrito en modo claro, con la marca de IA y el historial de ediciones de una foto">
+      <img src="captura-oscuro.png" alt="Tigrito en modo oscuro, comparando antes y después de limpiar">
     </div>
-  </section>
+    <p class="leyenda">
+      <span lang="es">Tigrito muestra qué fotos tienen la marca, qué herramienta la dejó y qué se va a quitar.</span>
+      <span lang="en">Tigrito shows which photos carry the mark, which tool left it and what will be removed.</span>
+    </p>
+  </div>
 
-  <section>
-    <div class="columna">
-      <h2><span lang="es">Qué hace</span><span lang="en">What it does</span></h2>
-      <ul class="simple" lang="es">
-        <li>Te dice qué fotos tienen la marca, qué herramienta la dejó y cuándo.</li>
-        <li>La quita sin recomprimir: la imagen queda idéntica, byte a byte.</li>
-        <li>Si quieres, también borra la ubicación GPS, el número de serie de la cámara y tu nombre, o todos los metadatos.</li>
-        <li>Lee JPG, PNG, WebP y HEIC, y guarda copias aparte para no tocar tus originales.</li>
-        <li>Funciona sin internet. Tus fotos no salen de tu computador.</li>
-      </ul>
-      <ul class="simple" lang="en">
-        <li>Shows which photos carry the mark, which tool left it and when.</li>
-        <li>Removes it without recompressing: the image stays identical, byte for byte.</li>
-        <li>Optionally also removes the GPS location, camera serial number and your name, or all metadata.</li>
-        <li>Reads JPG, PNG, WebP and HEIC, and saves separate copies so your originals stay untouched.</li>
-        <li>Works offline. Your photos never leave your computer.</li>
-      </ul>
+  <div class="contenedor bloque">
+    <p class="titulo"><span lang="es">Por qué pasa</span><span lang="en">Why it happens</span></p>
+    <p class="suave" style="max-width:44em" lang="es">Al exportar, Adobe guarda dentro del archivo unas <em>Content Credentials</em> (C2PA) y un campo IPTC que dicen que la imagen es una composición con IA generativa. Instagram los lee y pone la etiqueta. Exportar con «solo copyright» en metadatos no basta: ese bloque se sigue guardando. <a href="ayuda.html">Más detalles</a>.</p>
+    <p class="suave" style="max-width:44em" lang="en">When exporting, Adobe stores <em>Content Credentials</em> (C2PA) and an IPTC field inside the file saying the image is a composite with generative AI. Instagram reads them and applies the label. Exporting with “copyright only” metadata isn't enough: that block is still written. <a href="help.html">More details</a>.</p>
+  </div>
+
+  <div class="contenedor bloque">
+    <p class="titulo"><span lang="es">Qué hace</span><span lang="en">What it does</span></p>
+    <div class="puntos">
+      <div class="punto">
+        <strong><span lang="es">Te dice qué tiene cada foto</span><span lang="en">Tells you what each photo holds</span></strong>
+        <span lang="es">Si lleva la marca, qué herramienta la dejó y el historial de ediciones.</span><span lang="en">Whether it carries the mark, which tool left it and the edit history.</span>
+      </div>
+      <div class="punto">
+        <strong><span lang="es">No pierde calidad</span><span lang="en">No quality loss</span></strong>
+        <span lang="es">No recomprime: la imagen queda idéntica, byte a byte.</span><span lang="en">No recompression: the image stays identical, byte for byte.</span>
+      </div>
+      <div class="punto">
+        <strong><span lang="es">También cuida tu privacidad</span><span lang="en">Protects your privacy too</span></strong>
+        <span lang="es">Si quieres, borra la ubicación GPS, el número de serie y tu nombre, o todos los metadatos.</span><span lang="en">Optionally removes the GPS location, serial number and your name, or all metadata.</span>
+      </div>
+      <div class="punto">
+        <strong><span lang="es">Tus fotos no salen de tu equipo</span><span lang="en">Your photos stay on your device</span></strong>
+        <span lang="es">Funciona sin internet y guarda copias aparte. JPG, PNG, WebP y HEIC.</span><span lang="en">Works offline and saves separate copies. JPG, PNG, WebP and HEIC.</span>
+      </div>
     </div>
-  </section>
+  </div>
 
-  <section id="descargar">
-    <div class="columna">
-      <h2><span lang="es">Descargar</span><span lang="en">Download</span> <span id="version"></span></h2>
+  <div class="contenedor bloque" id="descargar">
+    <p class="titulo"><span lang="es">Descargar</span><span lang="en">Download</span> <span class="pequeno" id="version"></span></p>
+    <div class="panel">
       <table class="descargas">
         <tr>
           <td><strong>Windows</strong> · <span lang="es">instalador</span><span lang="en">installer</span>
@@ -97,7 +102,7 @@
           <td><a href="https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-windows-setup.exe" data-archivo="tigrito-windows-setup.exe">.exe</a></td>
         </tr>
         <tr>
-          <td><strong>Windows</strong> · <span lang="es">portable</span><span lang="en">portable</span>
+          <td><strong>Windows</strong> · portable
             <span class="nota"><span lang="es">Un solo archivo, sin instalar.</span><span lang="en">A single file, no install.</span></span></td>
           <td><a href="https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-windows-portable.exe" data-archivo="tigrito-windows-portable.exe">.exe</a></td>
         </tr>
@@ -117,40 +122,41 @@
           <td><a href="limpiar.html"><span lang="es">Abrir</span><span lang="en">Open</span></a></td>
         </tr>
       </table>
-      <p class="pequeno" style="margin-top:16px">
-        <span lang="es">La app aún no está firmada, así que Windows puede mostrar «Windows protegió su PC». Pulsa <em>Más información → Ejecutar de todas formas</em>.</span>
-        <span lang="en">The app isn't code-signed yet, so Windows may show “Windows protected your PC”. Click <em>More info → Run anyway</em>.</span>
-      </p>
     </div>
-  </section>
+    <p class="pequeno" style="margin-top:14px">
+      <span lang="es">La app aún no está firmada, así que Windows puede mostrar «Windows protegió su PC». Pulsa <em>Más información → Ejecutar de todas formas</em>.</span>
+      <span lang="en">The app isn't code-signed yet, so Windows may show “Windows protected your PC”. Click <em>More info → Run anyway</em>.</span>
+    </p>
+  </div>
 
-  <section id="privacidad">
-    <div class="columna">
-      <h2><span lang="es">Privacidad</span><span lang="en">Privacy</span></h2>
-      <p lang="es">Tigrito funciona entero en tu computador (o en tu navegador): tus fotos y sus datos nunca salen de él. La única conexión a internet de la app es un aviso opcional de versión nueva, que al abrirla consulta una vez la API de GitHub para leer el número de la última versión, sin enviar nada tuyo. Se desactiva en Configuración. Esta web no usa cookies ni analítica; solo consulta GitHub para mostrar la versión y el tamaño de las descargas.</p>
-      <p lang="en">Tigrito runs entirely on your computer (or in your browser): your photos and their data never leave it. The app's only network connection is an optional new-version notice, which checks the GitHub API once at startup to read the latest version number, sending nothing about you. You can turn it off in Settings. This website uses no cookies or analytics; it only asks GitHub for the current version and download sizes.</p>
+  <div class="contenedor bloque" style="padding-bottom:56px">
+    <div class="dos-columnas">
+      <div id="privacidad">
+        <h3><span lang="es">Privacidad</span><span lang="en">Privacy</span></h3>
+        <p lang="es">Tigrito funciona entero en tu computador (o en tu navegador): tus fotos nunca salen de él. La app solo se conecta a internet para un aviso opcional de versión nueva, que consulta una vez a GitHub sin enviar nada tuyo y se desactiva en Configuración. Esta web no usa cookies ni analítica; solo consulta GitHub para mostrar la versión y el tamaño de las descargas.</p>
+        <p lang="en">Tigrito runs entirely on your computer (or in your browser): your photos never leave it. The app only goes online for an optional new-version notice, which checks GitHub once without sending anything about you and can be turned off in Settings. This website uses no cookies or analytics; it only asks GitHub for the current version and download sizes.</p>
+      </div>
+      <div id="firma">
+        <h3><span lang="es">Firma de código</span><span lang="en">Code signing</span></h3>
+        <p lang="es">Por ahora las versiones para Windows no están firmadas. Solicité la firma gratuita de SignPath Foundation; si se aprueba: firma de código gratuita proporcionada por <a href="https://about.signpath.io/">SignPath.io</a>, certificado de <a href="https://signpath.org/">SignPath Foundation</a>. Cada versión la compila GitHub Actions desde el código público y cada firma se aprobará a mano. Autor, revisor y aprobador: <a href="https://github.com/OberonRey">Nicolas Matias Fuentes Hernandez</a>.</p>
+        <p lang="en">Windows releases aren't signed yet. I've applied for free signing from SignPath Foundation; if approved: free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>. Every release is built by GitHub Actions from the public source code and each signature will be approved manually. Author, reviewer and approver: <a href="https://github.com/OberonRey">Nicolas Matias Fuentes Hernandez</a>.</p>
+      </div>
+      <div>
+        <h3><span lang="es">Código abierto</span><span lang="en">Open source</span></h3>
+        <p lang="es">Gratis y de código abierto (MIT), en <a href="https://github.com/OberonRey/Tigrito">GitHub</a>. Si algo no funciona o se te ocurre una mejora, <a href="https://github.com/OberonRey/Tigrito/issues">cuéntamelo ahí</a>.</p>
+        <p lang="en">Free and open source (MIT), on <a href="https://github.com/OberonRey/Tigrito">GitHub</a>. If something doesn't work or you have an idea, <a href="https://github.com/OberonRey/Tigrito/issues">let me know there</a>.</p>
+      </div>
+      <div>
+        <h3><span lang="es">Úsalo con responsabilidad</span><span lang="en">Use it responsibly</span></h3>
+        <p lang="es">Está pensado para fotos reales con retoques pequeños, no para hacer pasar imágenes generadas por IA como fotografías reales.</p>
+        <p lang="en">It's meant for real photos with small retouches, not for passing off AI-generated images as real photographs.</p>
+      </div>
     </div>
-  </section>
-
-  <section id="firma">
-    <div class="columna">
-      <h2><span lang="es">Firma de código</span><span lang="en">Code signing</span></h2>
-      <p lang="es">Por ahora las versiones para Windows no están firmadas. Solicité la firma gratuita del programa de código abierto de SignPath Foundation; si se aprueba, se firmarán así: firma de código gratuita proporcionada por <a href="https://about.signpath.io/">SignPath.io</a>, certificado de <a href="https://signpath.org/">SignPath Foundation</a>. Cada versión la compila GitHub Actions a partir del código público y cada firma se aprobará a mano. Autor, revisor y aprobador: <a href="https://github.com/OberonRey">Nicolas Matias Fuentes Hernandez</a>.</p>
-      <p lang="en">Windows releases aren't signed yet. I've applied for free signing through the SignPath Foundation open-source program; if approved, they'll be signed as follows: free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>. Every release is built by GitHub Actions from the public source code and each signature will be approved manually. Author, reviewer and approver: <a href="https://github.com/OberonRey">Nicolas Matias Fuentes Hernandez</a>.</p>
-    </div>
-  </section>
-
-  <section>
-    <div class="columna">
-      <h2><span lang="es">Código abierto</span><span lang="en">Open source</span></h2>
-      <p lang="es">Tigrito es gratis y de código abierto (licencia MIT). El código está en <a href="https://github.com/OberonRey/Tigrito">GitHub</a>. Si algo no funciona o se te ocurre una mejora, <a href="https://github.com/OberonRey/Tigrito/issues">cuéntamelo ahí</a>. Está pensado para fotos reales con retoques pequeños, no para hacer pasar imágenes generadas por IA como fotos reales.</p>
-      <p lang="en">Tigrito is free and open source (MIT license). The code is on <a href="https://github.com/OberonRey/Tigrito">GitHub</a>. If something doesn't work or you have an idea, <a href="https://github.com/OberonRey/Tigrito/issues">let me know there</a>. It's meant for real photos with small retouches, not for passing off AI-generated images as real photos.</p>
-    </div>
-  </section>
+  </div>
 </main>
 
 <footer>
-  <div class="columna">
+  <div class="contenedor">
     <span>© 2026 Nicolas Matias Fuentes Hernandez</span>
     <span><span lang="es">Tipografía</span><span lang="en">Typeface</span> Manrope (<a href="https://github.com/OberonRey/Tigrito/blob/main/assets/fuentes/OFL.txt">OFL</a>)</span>
   </div>
@@ -203,7 +209,7 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((r) => {
       if (!r) return;
-      document.getElementById("version").textContent = "· " + r.tag_name;
+      document.getElementById("version").textContent = r.tag_name;
       for (const a of r.assets || []) tamanos[a.name] = a.size;
       document.querySelectorAll("[data-archivo]").forEach((enlace) => {
         const t = tamanos[enlace.dataset.archivo];
