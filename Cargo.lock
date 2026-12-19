@@ -3455,7 +3455,7 @@ dependencies = [
 
 [[package]]
 name = "tigrito"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "eframe",
  "image",
@@ -3469,7 +3469,7 @@ dependencies = [
 
 [[package]]
 name = "tigrito-nucleo"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "miniz_oxide 0.9.1",
  "regex",
@@ -3477,7 +3477,7 @@ dependencies = [
 
 [[package]]
 name = "tigrito-web"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "tigrito-nucleo",
  "wasm-bindgen",
