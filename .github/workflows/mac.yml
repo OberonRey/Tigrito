@@ -75,7 +75,7 @@ jobs:
           EOF
           # Firma ad hoc (sin certificado): necesaria para que macOS lo abra.
           codesign --force --deep --sign - "$APP"
-          cd dist && ditto -c -k --keepParent Tigrito.app "tigrito-${ETIQUETA}-macos.zip" && rm -rf Tigrito.app
+          cd dist && ditto -c -k --keepParent Tigrito.app tigrito-macos.zip && rm -rf Tigrito.app
       - name: Añadir al release
         env:
           GH_TOKEN: ${{ github.token }}

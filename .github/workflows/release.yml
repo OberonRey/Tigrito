@@ -46,13 +46,43 @@ jobs:
           output-artifact-directory: firmado
       # ---------------------------------------------------------------------
 
-      - name: Empaquetar
+      - name: Versión portable
         shell: bash
         run: |
           mkdir dist
           EXE=target/release/tigrito.exe
           if [ -f firmado/tigrito.exe ]; then EXE=firmado/tigrito.exe; echo "Usando el .exe firmado"; fi
-          cp "$EXE" "dist/tigrito-${GITHUB_REF_NAME}-windows-x64.exe"
+          cp "$EXE" dist/tigrito-windows-portable.exe
+      - name: Instalador (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          & $iscc /Q "/DVersion=$version" "/DExe=$env:GITHUB_WORKSPACE\dist\tigrito-windows-portable.exe" "/DSalida=$env:GITHUB_WORKSPACE\dist" instalador\tigrito.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Subir el instalador sin firmar (para SignPath)
+        id: setup-sin-firmar
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup-sin-firmar
+          path: dist/tigrito-windows-setup.exe
+      - name: Firmar el instalador con SignPath
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'Tigrito' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.setup-sin-firmar.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: firmado-setup
+      - name: Usar el instalador firmado
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        shell: bash
+        run: cp firmado-setup/tigrito-windows-setup.exe dist/tigrito-windows-setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -76,7 +106,7 @@ jobs:
       - run: cargo build --release
       - name: Empaquetar
         run: |
-          D="tigrito-${GITHUB_REF_NAME}-linux-x64"
+          D="tigrito-linux-x64"
           mkdir -p "dist/$D"
           cp target/release/tigrito assets/icono.png "dist/$D/"
           cat > "dist/$D/tigrito.desktop" <<EOF
