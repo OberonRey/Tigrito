@@ -24,17 +24,12 @@ jobs:
           sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
       - run: cargo test
 
-      # Fotos reales firmadas con C2PA (archivos de prueba oficiales del proyecto
-      # c2pa-rs, de una versión fija): Tigrito tiene que limpiarlas todas.
-      - name: Probar con archivos C2PA reales
+      # Fotos reales firmadas con C2PA (versiones fijas de los archivos de prueba
+      # oficiales): Tigrito tiene que limpiarlas todas, y c2patool, el lector
+      # oficial de C2PA, tiene que confirmar que ya no tienen Content Credentials.
+      - name: Probar con archivos C2PA reales y verificar con c2patool
         if: runner.os == 'Linux'
-        run: |
-          mkdir -p "$RUNNER_TEMP/c2pa"
-          for f in C.jpg CA.jpg CACA.jpg adobe-20220124-E-clm-CAICAI.jpg C_with_CAWG_data.jpg boxhash.jpg no_manifest.jpg sample1.png sample1.webp sample1.heic sample1.heif sample1.avif test_xmp.webp; do
-            curl -sSfL -o "$RUNNER_TEMP/c2pa/$f" "https://raw.githubusercontent.com/contentauth/c2pa-rs/4851e617f56e32b8b5423767d05cf7d6436af711/sdk/tests/fixtures/$f"
-          done
-          TIGRITO_FOTOS="$RUNNER_TEMP/c2pa" cargo test -p tigrito-nucleo fotos_reales -- --ignored --nocapture
-          TIGRITO_PROFUNDA=1 TIGRITO_FOTOS="$RUNNER_TEMP/c2pa" cargo test -p tigrito-nucleo fotos_reales -- --ignored
+        run: bash .github/scripts/probar-c2pa.sh 4851e617f56e32b8b5423767d05cf7d6436af711 22beccc075707475b038d8789d0136c009e43143 c2patool-v0.27.23
 
       # En Windows se prueba también el instalador: se compila, se instala en
       # silencio, se comprueba y se desinstala.

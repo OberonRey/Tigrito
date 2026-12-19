@@ -1,0 +1,18 @@
+name: C2PA al día
+
+# Una vez al mes se prueba Tigrito con los archivos de prueba y el c2patool más
+# recientes del proyecto C2PA. Si Adobe o C2PA cambian el formato, esta prueba
+# falla y GitHub avisa por correo antes de que lo note alguien que usa la app.
+on:
+  schedule:
+    - cron: "0 9 1 * *"
+  workflow_dispatch:
+
+jobs:
+  c2pa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: bash .github/scripts/probar-c2pa.sh main main latest

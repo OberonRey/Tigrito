@@ -169,11 +169,11 @@ fn main() -> eframe::Result {
                     Some("reemplazar") => Destino::Sobrescribir,
                     _ => Destino::Subcarpeta,
                 };
-                app.pref_idioma = match s.get_string("idioma").as_deref() {
-                    Some("es") => PrefIdioma::Es,
-                    Some("en") => PrefIdioma::En,
+                app.pref_idioma = match s.get_string("idioma") {
+                    Some(c) if c != "sistema" => PrefIdioma::Fijo(Idioma::de_codigo(&c)),
                     _ => PrefIdioma::Sistema,
                 };
+                app.auto_limpiar = s.get_string("auto_limpiar").as_deref() == Some("1");
                 app.t = app.pref_idioma.textos();
                 app.buscar_version = s.get_string("buscar_version").as_deref() != Some("0");
                 app.nivel = match (s.get_string("nivel").as_deref(), s.get_string("privacidad").as_deref()) {
@@ -222,16 +222,14 @@ struct Foto {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PrefIdioma {
     Sistema,
-    Es,
-    En,
+    Fijo(Idioma),
 }
 
 impl PrefIdioma {
     fn textos(self) -> &'static Textos {
         match self {
             PrefIdioma::Sistema => Idioma::del_sistema().textos(),
-            PrefIdioma::Es => Idioma::Es.textos(),
-            PrefIdioma::En => Idioma::En.textos(),
+            PrefIdioma::Fijo(i) => i.textos(),
         }
     }
 }
@@ -299,6 +297,10 @@ struct App {
     nueva: Option<actualizacion::Nueva>,
     /// Consultar GitHub al abrir para avisar de versiones nuevas (se puede desactivar).
     buscar_version: bool,
+    /// Modo un clic: limpiar en cuanto terminan de revisarse las fotos agregadas.
+    auto_limpiar: bool,
+    /// Llegaron análisis nuevos desde la última limpieza automática.
+    auto_pendiente: bool,
     tx_nueva: Sender<Option<actualizacion::Nueva>>,
     rx_nueva: Receiver<Option<actualizacion::Nueva>>,
 }
@@ -363,6 +365,8 @@ impl App {
             rx_vista,
             nueva: None,
             buscar_version: true,
+            auto_limpiar: false,
+            auto_pendiente: false,
             tx_nueva,
             rx_nueva,
         }
@@ -498,6 +502,9 @@ impl App {
             {
                 self.ultima_carpeta = ruta.parent().map(Path::to_path_buf);
             }
+            if matches!(estado, Estado::Analizada(_)) {
+                self.auto_pendiente = true;
+            }
             if let Some(foto) = self.fotos.iter_mut().find(|f| f.id == id) {
                 if matches!(estado, Estado::Limpiada { .. }) {
                     foto.bytes = std::fs::metadata(&foto.ruta).map(|m| m.len()).unwrap_or(foto.bytes);
@@ -606,10 +613,14 @@ impl App {
                     ui.label(RichText::new(t.etiqueta_idioma).size(12.0).color(p.tenue));
                     let i = &mut self.pref_idioma;
                     opcion_menu(ui, p, i, PrefIdioma::Sistema, t.idioma_sistema, t.idioma_sistema_ayuda, None);
-                    opcion_menu(ui, p, i, PrefIdioma::Es, "Español", "Interfaz en español", None);
-                    opcion_menu(ui, p, i, PrefIdioma::En, "English", "English interface", None);
+                    for idioma in Idioma::TODOS {
+                        let ti = idioma.textos();
+                        opcion_menu(ui, p, i, PrefIdioma::Fijo(idioma), ti.nombre_idioma, ti.interfaz_en, None);
+                    }
                     ui.add_space(4.0);
                     ui.separator();
+                    ui.checkbox(&mut self.auto_limpiar, RichText::new(t.auto_limpiar).size(13.0).color(p.texto))
+                        .on_hover_text(t.auto_limpiar_ayuda);
                     let casilla = ui
                         .checkbox(&mut self.buscar_version, RichText::new(t.buscar_version).size(13.0).color(p.texto))
                         .on_hover_text(t.buscar_version_ayuda);
@@ -950,6 +961,16 @@ impl App {
                 }
                 if !a.tiene_marca() {
                     texto_linea(ui, p.suave, t.sin_marca_ia);
+                } else {
+                    // Qué verá la gente en Instagram, Facebook y Threads, antes y después.
+                    let sin_marca_despues = matches!(&foto.estado,
+                        Estado::Limpiada { despues: Some(d), .. } if !d.tiene_marca());
+                    ui.add_space(4.0);
+                    if sin_marca_despues {
+                        texto_linea(ui, p.ok, t.aviso_meta_limpia);
+                    } else if !limpiada {
+                        texto_linea(ui, p.acento, t.aviso_meta);
+                    }
                 }
                 // Otras pistas: nombres de generadores en los metadatos.
                 let pistas: Vec<&limpieza::Pista> =
@@ -1524,16 +1545,21 @@ impl eframe::App for App {
         storage.set_string("nivel", nivel.into());
         let idioma = match self.pref_idioma {
             PrefIdioma::Sistema => "sistema",
-            PrefIdioma::Es => "es",
-            PrefIdioma::En => "en",
+            PrefIdioma::Fijo(i) => i.codigo(),
         };
         storage.set_string("idioma", idioma.into());
+        storage.set_string("auto_limpiar", if self.auto_limpiar { "1" } else { "0" }.into());
         storage.set_string("buscar_version", if self.buscar_version { "1" } else { "0" }.into());
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.recibir_resultados(&ctx);
+        // Modo un clic: cuando ya se revisó todo lo agregado, se limpia solo.
+        if self.auto_limpiar && self.auto_pendiente && !self.ocupado() {
+            self.auto_pendiente = false;
+            self.limpiar_pendientes(&ctx);
+        }
         #[cfg(not(target_os = "macos"))]
         {
             self.en_borde = bordes_redimensionar(&ctx);

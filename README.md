@@ -6,13 +6,13 @@
 
 **Tigrito** is a small desktop app for **Windows, macOS and Linux**, written in Rust, that removes the metadata that makes Instagram (and other Meta apps) show the **"AI info"** label on your photos. It can also remove private data such as your GPS location.
 
-**[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)** · **[Use it in your browser](https://oberonrey.github.io/Tigrito/limpiar.html)**, nothing to install: photos are processed on your device. · **Website:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
+**[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)** · **[Use it in your browser](https://oberonrey.github.io/Tigrito/)**, nothing to install: photos are processed on your device. · **Website:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
 
 | Light mode | Dark mode |
 |---|---|
 | ![Tigrito in light mode, with a photo's AI mark and edit history](docs/captura.png) | ![Tigrito in dark mode, in English, comparing before and after](docs/captura-oscuro.png) |
 
-The interface is in English or Spanish, following your system language.
+The interface is in English, Spanish, Portuguese, French, German or Italian, following your system language.
 
 ## Why?
 
@@ -37,7 +37,9 @@ Tigrito removes both. **The image itself is untouched:** the pixel data is copie
 - **Clean, modern window** with its own title bar and the [Manrope](https://github.com/googlefonts/manrope) typeface.
 - **Light and dark mode**, remembered between sessions.
 - **Update notice:** if there is a newer version on GitHub, a discreet link shows up in the header. You can turn it off in Settings.
-- **Settings** (gear icon): interface language (automatic, Spanish or English) and the update notice.
+- **Settings** (gear icon): interface language (automatic or one of six), **Clean on drop** (one-click mode: photos are cleaned as soon as you add them) and the update notice.
+- **Verified result:** after cleaning, Tigrito reads each photo again and confirms it no longer has the mark Instagram, Facebook and Threads read. In CI, every change is also checked with `c2patool`, the official C2PA reader, on real signed photos (Adobe, Nikon, a Pixel phone via Truepic), and a monthly job repeats it with the latest C2PA test files.
+- **On your phone:** the website can be installed as an app on Android (Chrome → Install app), and then photos can be sent to Tigrito from the gallery's **Share** menu.
 - Remembers where to save and whether privacy cleanup is on.
 
 ## Usage
@@ -97,7 +99,7 @@ The update check sends a single request to the GitHub API at startup (it can be 
 | [`web/`](web) | The website, and the in-browser version (`web/wasm`, the core compiled to WebAssembly) |
 | [`src/main.rs`](src/main.rs) | The window, built with [egui](https://github.com/emilk/egui) |
 | [`src/vista.rs`](src/vista.rs) | Previews (JPEGs are decoded at reduced size) |
-| [`src/textos.rs`](src/textos.rs) | Spanish and English texts |
+| [`src/textos.rs`](src/textos.rs) | Interface texts in six languages |
 | [`src/actualizacion.rs`](src/actualizacion.rs) | New version check |
 
 ## Building

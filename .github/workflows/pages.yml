@@ -38,8 +38,8 @@ jobs:
       - name: Armar la web
         run: |
           mkdir -p _sitio
-          cp web/*.html web/*.css web/*.js web/*.xml web/*.txt _sitio/
-          cp assets/icono.png assets/icono-256.png assets/fuentes/Manrope-Variable.ttf _sitio/
+          cp web/*.html web/*.css web/*.js web/*.xml web/*.txt web/*.webmanifest _sitio/
+          cp assets/icono.png assets/icono-256.png assets/icono-192.png assets/icono-512.png assets/fuentes/Manrope-Variable.ttf _sitio/
           cp docs/captura.png docs/captura-oscuro.png _sitio/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

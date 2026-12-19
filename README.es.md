@@ -6,13 +6,13 @@
 
 **Tigrito** es una aplicación de escritorio para **Windows, macOS y Linux**, escrita en Rust, que quita de tus fotos los metadatos que hacen que Instagram (y otras redes de Meta) les pongan la etiqueta **"Información de IA"**. También puede quitar datos privados como la ubicación GPS.
 
-**[⬇ Descargar la última versión](https://github.com/OberonRey/Tigrito/releases/latest)** · **[Usarlo en el navegador](https://oberonrey.github.io/Tigrito/limpiar.html)**, sin instalar nada: las fotos se procesan en tu dispositivo. · **Web:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
+**[⬇ Descargar la última versión](https://github.com/OberonRey/Tigrito/releases/latest)** · **[Usarlo en el navegador](https://oberonrey.github.io/Tigrito/)**, sin instalar nada: las fotos se procesan en tu dispositivo. · **Web:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
 
 | Modo claro | Modo oscuro |
 |---|---|
 | ![Tigrito en modo claro, con la marca de IA y el historial de ediciones de una foto](docs/captura.png) | ![Tigrito en modo oscuro, en inglés, comparando antes y después](docs/captura-oscuro.png) |
 
-La interfaz está en español o en inglés, según el idioma del sistema.
+La interfaz está en español, inglés, portugués, francés, alemán o italiano, según el idioma del sistema.
 
 ## ¿Por qué?
 
@@ -37,7 +37,9 @@ Tigrito quita esas dos marcas. **No toca la imagen:** los datos de los píxeles 
 - **Ventana limpia y moderna**, con barra de título propia y la tipografía [Manrope](https://github.com/googlefonts/manrope).
 - **Modo claro y oscuro**, que se recuerda entre sesiones.
 - **Aviso de versión nueva:** si hay una versión más reciente en GitHub, aparece un enlace discreto arriba. Se puede desactivar en la configuración.
-- **Configuración** (icono de engranaje): idioma de la interfaz (automático, español o inglés) y el aviso de versión nueva.
+- **Configuración** (icono de engranaje): idioma de la interfaz (automático o uno de los seis), **Limpiar al soltar** (modo un clic: las fotos se limpian en cuanto las agregas) y el aviso de versión nueva.
+- **Resultado verificado:** después de limpiar, Tigrito vuelve a leer cada foto y confirma que ya no tiene la marca que leen Instagram, Facebook y Threads. En GitHub, cada cambio se comprueba además con `c2patool`, el lector oficial de C2PA, en fotos firmadas reales (Adobe, Nikon y un Pixel vía Truepic), y una tarea mensual lo repite con los archivos de prueba de C2PA más recientes.
+- **En el celular:** la web se puede instalar como app en Android (Chrome → Instalar app) y luego enviar fotos a Tigrito desde el menú **Compartir** de la galería.
 - Recuerda dónde guardar y si la limpieza de privacidad está activada.
 
 ## Uso
@@ -97,7 +99,7 @@ El aviso de versión nueva hace una sola consulta a la API de GitHub al abrir la
 | [`web/`](web) | La web y la versión para el navegador (`web/wasm`, el núcleo compilado a WebAssembly) |
 | [`src/main.rs`](src/main.rs) | La ventana, hecha con [egui](https://github.com/emilk/egui) |
 | [`src/vista.rs`](src/vista.rs) | Vistas previas (los JPEG se decodifican reducidos) |
-| [`src/textos.rs`](src/textos.rs) | Textos en español e inglés |
+| [`src/textos.rs`](src/textos.rs) | Textos de la interfaz en seis idiomas |
 | [`src/actualizacion.rs`](src/actualizacion.rs) | Aviso de versión nueva |
 
 ## Compilar

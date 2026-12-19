@@ -3,37 +3,13 @@
 import iniciar, { analizar, limpiar } from "./wasm/tigrito_web.js";
 
 const $ = (id) => document.getElementById(id);
-const es = () => document.documentElement.lang === "es";
-const t = (textoEs, textoEn) => (es() ? textoEs : textoEn);
-const fotos = (n) => t(n === 1 ? "1 foto" : `${n} fotos`, n === 1 ? "1 photo" : `${n} photos`);
-
-const NIVELES = [
-  {
-    es: "Solo la marca de IA", en: "Only the AI mark",
-    ayudaEs: "Quita las Content Credentials (C2PA) y la marca DigitalSourceType. Todo lo demás (cámara, fecha, ubicación, copyright) queda igual.",
-    ayudaEn: "Removes Content Credentials (C2PA) and the DigitalSourceType mark. Everything else (camera, date, location, copyright) stays the same.",
-  },
-  {
-    es: "Marca de IA y datos privados", en: "AI mark and private data",
-    ayudaEs: "Además, borra la ubicación GPS (también ciudad y país), los números de serie de la cámara y del objetivo, y el nombre del autor.",
-    ayudaEn: "Also removes the GPS location (including city and country), the camera and lens serial numbers, and the author's name.",
-  },
-  {
-    es: "Limpieza profunda (todos los metadatos)", en: "Deep clean (all metadata)",
-    ayudaEs: "Borra todos los metadatos: EXIF, XMP, IPTC, comentarios y C2PA. Solo se conservan el perfil de color y la orientación. Las fotos HDR quedan como fotos normales.",
-    ayudaEn: "Removes all metadata: EXIF, XMP, IPTC, comments and C2PA. Only the color profile and orientation are kept. HDR photos become standard photos.",
-  },
-];
-
-const ERRORES = {
-  no_soportado: ["Formato no soportado", "Unsupported format"],
-  danado: ["Archivo dañado", "Damaged file"],
-  verificacion: ["La verificación falló", "Verification failed"],
-};
+const tr = (...a) => window.i18n.tr(...a);
+const fotos = (n) => window.i18n.fotos(n);
+const plural = (uno, varios, n, vars = {}) => (n === 1 ? tr(uno, vars) : tr(varios, { n, ...vars }));
 
 const TIPOS = { JPEG: "image/jpeg", PNG: "image/png", WebP: "image/webp", HEIF: "image/heic" };
 
-/** @type {{nombre:string, datos:Uint8Array, url:string, a:any, limpia:Uint8Array|null, error:string|null}[]} */
+/** @type {{nombre:string, datos:Uint8Array, url:string, a:any, limpia:Uint8Array|null, verificada:boolean, error:string|null}[]} */
 let lista = [];
 let listo = false;
 
@@ -46,40 +22,40 @@ function pendiente(f) {
 }
 
 function textoError(codigo) {
-  const e = ERRORES[codigo] || ["Error", "Error"];
-  return t(e[0], e[1]);
+  const c = { no_soportado: "err_no_soportado", danado: "err_danado", verificacion: "err_verificacion" }[codigo];
+  return c ? tr(c) : String(codigo || "Error");
 }
+
+const conPistas = (a) => a && a.ok && a.pistas.some((x) => x.campo !== "dcterms:provenance");
 
 /** Qué se encontró en la foto, en una línea. */
 function detalle(a) {
   if (!a.ok) return "";
   const partes = [];
   if (a.bloques_c2pa > 0) {
-    let c = t(`Content Credentials · ${a.ediciones} ${a.ediciones === 1 ? "edición" : "ediciones"}`,
-              `Content Credentials · ${a.ediciones} ${a.ediciones === 1 ? "edit" : "edits"}`);
+    let c = `Content Credentials · ${plural("edicion_1", "ediciones_n", a.ediciones)}`;
     if (a.herramientas.length) c += ` · ${a.herramientas.join(", ")}`;
     partes.push(c);
   }
-  if (a.xmp_ia) partes.push(t("marca IA en XMP", "AI mark in XMP"));
+  if (a.xmp_ia) partes.push(tr("marca_xmp"));
   const p = [];
   if (a.privados.gps) p.push("GPS");
-  if (a.privados.serie) p.push(t("n.º de serie", "serial no."));
-  if (a.privados.autor) p.push(t("autor", "author"));
+  if (a.privados.serie) p.push(tr("serie"));
+  if (a.privados.autor) p.push(tr("autor"));
   if (p.length) partes.push(p.join(" · "));
   if (!partes.length && a.metadatos.length) partes.push(a.metadatos.join(" · "));
   const pistas = a.pistas.filter((x) => x.campo !== "dcterms:provenance");
   if (pistas.length) partes.push(pistas.map((x) => `${x.campo}: ${x.valor}`).join(" · "));
-  return `${a.formato} · ${partes.join(" — ") || t("sin metadatos", "no metadata")}`;
+  return `${a.formato} · ${partes.join(" — ") || tr("sin_metadatos")}`;
 }
 
 function render() {
   // Menú de niveles (se rehace al cambiar de idioma).
   const sel = $("nivel");
   const actual = sel.value || "0";
-  sel.innerHTML = NIVELES.map((n, i) => `<option value="${i}">${es() ? n.es : n.en}</option>`).join("");
+  sel.innerHTML = [0, 1, 2].map((i) => `<option value="${i}">${tr("nivel_" + i)}</option>`).join("");
   sel.value = actual;
-  const n = NIVELES[nivel()];
-  $("explicacion").textContent = es() ? n.ayudaEs : n.ayudaEn;
+  $("explicacion").textContent = tr(`nivel_${nivel()}_ayuda`);
 
   $("cargando").classList.toggle("oculto", listo);
   $("resumen").classList.toggle("oculto", lista.length === 0);
@@ -90,33 +66,30 @@ function render() {
   const pendientes = lista.filter(pendiente).length;
   const limpias = lista.filter((f) => f.limpia).length;
   const errores = lista.filter((f) => f.error || (f.a && !f.a.ok)).length;
+  const vars = { total: fotos(total) };
 
   let titular, sub;
   if (conMarca > 0) {
-    titular = t(`${conMarca} de ${fotos(total)} ${conMarca === 1 ? "tiene" : "tienen"} marca de IA`,
-                `${conMarca} of ${fotos(total)} ${conMarca === 1 ? "has" : "have"} an AI mark`);
-    sub = t("Instagram les pondría la etiqueta «Información de IA».", "Instagram would label them “AI info”.");
+    titular = tr(conMarca === 1 ? "t_marca_1" : "t_marca_n", { k: conMarca, ...vars });
+    sub = tr("s_marca");
   } else if (pendientes > 0) {
-    titular = t(`${pendientes} de ${fotos(total)} con datos que quitar`, `${pendientes} of ${fotos(total)} with data to remove`);
-    sub = t("Ninguna tiene marca de IA, pero tienen otros metadatos según el nivel elegido.", "None has an AI mark, but they have other metadata for the chosen level.");
+    titular = tr("t_datos", { k: pendientes, ...vars });
+    sub = tr("s_datos");
   } else if (limpias > 0) {
-    titular = t(`Listo: ${fotos(limpias)} ${limpias === 1 ? "limpia" : "limpias"}`, `Done: ${fotos(limpias)} cleaned`);
-    sub = t("Descárgalas y súbelas a Instagram.", "Download them and upload them to Instagram.");
+    titular = plural("t_listo_1", "t_listo_n", limpias);
+    sub = tr("s_listo");
   } else {
-    titular = t("Ninguna foto tiene marca de IA", "No photo has an AI mark");
-    sub = t("Puedes subirlas tal cual.", "You can upload them as they are.");
+    titular = tr("t_ninguna");
+    sub = tr("s_ninguna");
   }
-  if (errores) sub += t(` · ${fotos(errores)} no se pudieron leer.`, ` · ${fotos(errores)} couldn't be read.`);
-  const conPistas = lista.filter((f) => f.a && f.a.ok && f.a.pistas.some((x) => x.campo !== "dcterms:provenance")).length;
-  if (conPistas && nivel() < 2 && !limpias) {
-    sub += t(` ${fotos(conPistas)} ${conPistas === 1 ? "tiene" : "tienen"} además el nombre de un generador de IA en los metadatos; la limpieza profunda lo quita.`,
-             ` ${fotos(conPistas)} also ${conPistas === 1 ? "has" : "have"} an AI generator's name in the metadata; deep clean removes it.`);
-  }
+  if (errores) sub += tr("s_errores", { fotos: fotos(errores) });
+  const pistas = lista.filter((f) => conPistas(f.a)).length;
+  if (pistas && nivel() < 2 && !limpias) sub += tr("s_pistas", { fotos: fotos(pistas) });
   $("titular").textContent = titular;
   $("subtitulo").textContent = sub;
 
   $("lista").innerHTML = "";
-  lista.forEach((f, i) => {
+  for (const f of lista) {
     const li = document.createElement("li");
     const img = document.createElement("img");
     img.className = "miniatura";
@@ -126,57 +99,55 @@ function render() {
     const nombre = document.createElement("div");
     nombre.className = "nombre";
     nombre.textContent = f.nombre;
-    const sub = document.createElement("span");
-    sub.className = "detalle";
-    sub.textContent = f.a ? (f.a.ok ? detalle(f.a) : textoError(f.a.error)) : t("Revisando…", "Checking…");
-    nombre.appendChild(sub);
+    const linea = document.createElement("span");
+    linea.className = "detalle";
+    linea.textContent = f.a ? (f.a.ok ? detalle(f.a) : textoError(f.a.error)) : tr("revisando");
+    nombre.appendChild(linea);
     const estado = document.createElement("span");
     if (f.error) {
       estado.className = "estado error";
       estado.textContent = textoError(f.error);
     } else if (f.limpia) {
-      estado.className = "estado limpia";
-      estado.textContent = t("✓ limpia", "✓ clean");
+      estado.className = f.verificada ? "estado limpia" : "estado marca";
+      estado.textContent = f.verificada ? tr("e_limpia") : tr("e_no_verificada");
     } else if (f.a && !f.a.ok) {
       estado.className = "estado error";
-      estado.textContent = t("no se pudo leer", "couldn't read");
+      estado.textContent = tr("e_no_leida");
     } else if (pendiente(f)) {
       estado.className = "estado marca";
-      estado.textContent = f.a.marca ? t("marca de IA", "AI mark") : t("datos que quitar", "data to remove");
-    } else if (f.a && f.a.ok && f.a.pistas.some((x) => x.campo !== "dcterms:provenance")) {
+      estado.textContent = f.a.marca ? tr("e_marca") : tr("e_datos");
+    } else if (conPistas(f.a)) {
       estado.className = "estado marca";
-      estado.textContent = t("pistas de IA", "AI clues");
+      estado.textContent = tr("e_pistas");
     } else {
       estado.className = "estado nada";
-      estado.textContent = t("sin marca", "no mark");
+      estado.textContent = tr("e_sin_marca");
     }
     li.append(img, nombre, estado);
     if (f.limpia) {
       const a = document.createElement("a");
-      a.textContent = t("Descargar", "Download");
+      a.textContent = tr("descargar");
       a.href = "#";
       a.addEventListener("click", (ev) => { ev.preventDefault(); descargar(f); });
       li.appendChild(a);
     }
     $("lista").appendChild(li);
-    void i;
-  });
+  }
 
   const boton = $("limpiar");
-  boton.textContent = pendientes
-    ? (nivel() === 0 ? t(`Quitar marca de ${fotos(pendientes)}`, `Remove mark from ${fotos(pendientes)}`)
-                     : t(`Limpiar ${fotos(pendientes)}`, `Clean ${fotos(pendientes)}`))
-    : t("Nada que quitar", "Nothing to remove");
+  boton.textContent = pendientes ? tr(nivel() === 0 ? "b_marca" : "b_limpiar", { fotos: fotos(pendientes) }) : tr("b_nada");
   boton.disabled = pendientes === 0;
   const zip = $("zip");
   zip.classList.toggle("oculto", limpias < 2);
-  zip.textContent = t(`Descargar todas (.zip, ${fotos(limpias)})`, `Download all (.zip, ${fotos(limpias)})`);
+  zip.textContent = tr("b_zip", { fotos: fotos(limpias) });
 }
 
 async function agregar(archivos) {
+  const nuevas = [];
   for (const archivo of archivos) {
-    const f = { nombre: archivo.name, datos: null, url: URL.createObjectURL(archivo), a: null, limpia: null, error: null };
+    const f = { nombre: archivo.name, datos: null, url: URL.createObjectURL(archivo), a: null, limpia: null, verificada: false, error: null };
     lista.push(f);
+    nuevas.push(f);
     render();
     f.datos = new Uint8Array(await archivo.arrayBuffer());
     try {
@@ -186,26 +157,43 @@ async function agregar(archivos) {
     }
     render();
   }
+  // Modo un clic: limpiar y descargar en cuanto se sueltan.
+  if ($("auto").checked) {
+    const hechas = limpiarTodo();
+    if (hechas.length === 1) descargar(hechas[0]);
+    else if (hechas.length > 1) descargarZip(hechas);
+  }
+  return nuevas;
 }
 
+/** Limpia las fotos pendientes y comprueba cada resultado volviendo a analizarlo. */
 function limpiarTodo() {
   const n = nivel();
+  const hechas = [];
   for (const f of lista.filter(pendiente)) {
     try {
       f.limpia = limpiar(f.datos, n);
+      const despues = JSON.parse(analizar(f.limpia));
+      f.verificada = despues.ok && !despues.marca && !despues.necesita[n];
+      hechas.push(f);
     } catch (e) {
       f.error = String(e && e.message ? e.message : e);
     }
   }
   render();
+  return hechas;
 }
 
 function descargar(f) {
   const tipo = TIPOS[f.a.formato] || "application/octet-stream";
-  const url = URL.createObjectURL(new Blob([f.limpia], { type: tipo }));
+  bajar(new Blob([f.limpia], { type: tipo }), f.nombre);
+}
+
+function bajar(blob, nombre) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = f.nombre;
+  a.download = nombre;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -272,16 +260,10 @@ function zip(archivos) {
   return new Blob([...partes, ...central, fin], { type: "application/zip" });
 }
 
-function descargarZip() {
-  const archivos = lista.filter((f) => f.limpia).map((f) => ({ nombre: f.nombre, datos: f.limpia }));
-  const url = URL.createObjectURL(zip(archivos));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = t("tigrito-fotos-limpias.zip", "tigrito-clean-photos.zip");
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+function descargarZip(cuales) {
+  const archivos = (cuales || lista.filter((f) => f.limpia)).map((f) => ({ nombre: f.nombre, datos: f.limpia }));
+  bajar(zip(archivos), tr("zip_nombre"));
 }
 
 // --- Eventos ---
@@ -298,19 +280,41 @@ $("archivos").addEventListener("change", (e) => {
   e.target.value = "";
 });
 $("nivel").addEventListener("change", render);
-$("limpiar").addEventListener("click", limpiarTodo);
-$("zip").addEventListener("click", descargarZip);
+$("limpiar").addEventListener("click", () => limpiarTodo());
+$("zip").addEventListener("click", () => descargarZip());
 $("vaciar").addEventListener("click", () => {
   lista.forEach((f) => URL.revokeObjectURL(f.url));
   lista = [];
   render();
 });
-document.querySelectorAll(".idiomas button").forEach((b) => b.addEventListener("click", () => setTimeout(render)));
+const auto = $("auto");
+auto.checked = localStorage.getItem("auto") === "1";
+auto.addEventListener("change", () => localStorage.setItem("auto", auto.checked ? "1" : "0"));
+document.addEventListener("idioma", render);
+
+/** Fotos que llegaron desde el menú Compartir del celular (las guarda sw.js). */
+async function recibirCompartidas() {
+  if (!new URLSearchParams(location.search).has("compartido") || !("caches" in window)) return;
+  const cache = await caches.open("tigrito-compartidos");
+  const archivos = [];
+  for (const pedido of await cache.keys()) {
+    const respuesta = await cache.match(pedido);
+    const nombre = decodeURIComponent(respuesta.headers.get("X-Nombre") || "foto.jpg");
+    archivos.push(new File([await respuesta.blob()], nombre, { type: respuesta.headers.get("Content-Type") || "" }));
+    await cache.delete(pedido);
+  }
+  history.replaceState(null, "", location.pathname);
+  if (archivos.length) {
+    await agregar(archivos);
+    $("resumen").scrollIntoView({ block: "start" });
+  }
+}
 
 render();
 await iniciar();
 listo = true;
 render();
+await recibirCompartidas();
 
 // Para las pruebas automáticas.
 window.tigrito = { agregar, limpiarTodo, lista: () => lista, zip, crc32 };

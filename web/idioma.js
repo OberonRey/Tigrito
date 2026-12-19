@@ -1,6 +1,7 @@
 // Idioma: el guardado, o el del navegador (español si empieza por "es").
 const guardado = localStorage.getItem("idioma");
-const inicial = guardado || ((navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en");
+// Las páginas de ayuda existen en español e inglés: cualquier otro idioma usa inglés.
+const inicial = guardado ? (guardado === "es" ? "es" : "en") : ((navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en");
 function ponerIdioma(idioma) {
   document.documentElement.lang = idioma;
   document.querySelectorAll(".idiomas button").forEach(b => b.setAttribute("aria-pressed", b.dataset.idioma === idioma));

@@ -1,5 +1,7 @@
-//! Textos de la interfaz en español e inglés. El idioma se elige según el de
-//! Windows (o del sistema): español si empieza por "es", inglés en otro caso.
+//! Textos de la interfaz. El idioma se elige según el del sistema (o el que
+//! se elija en Configuración). Los textos con números o nombres usan
+//! plantillas: `{n}`, `{fotos}`, `{total}`, `{c}`, `{v}`…, que se rellenan
+//! con [`r`].
 
 use crate::limpieza::{Error, Privados};
 
@@ -7,14 +9,33 @@ use crate::limpieza::{Error, Privados};
 pub enum Idioma {
     Es,
     En,
+    Pt,
+    Fr,
+    De,
+    It,
 }
 
 impl Idioma {
+    pub const TODOS: [Idioma; 6] = [Idioma::Es, Idioma::En, Idioma::Pt, Idioma::Fr, Idioma::De, Idioma::It];
+
     pub fn del_sistema() -> Self {
-        match sys_locale::get_locale() {
-            Some(l) if l.to_lowercase().starts_with("es") => Idioma::Es,
-            Some(_) => Idioma::En,
-            None => Idioma::Es,
+        sys_locale::get_locale().map(|l| Self::de_codigo(&l)).unwrap_or(Idioma::Es)
+    }
+
+    /// Idioma a partir de un código como "es-CL" o "pt_BR" (inglés si no se conoce).
+    pub fn de_codigo(codigo: &str) -> Self {
+        let c = codigo.to_lowercase();
+        Self::TODOS.into_iter().find(|i| c.starts_with(i.codigo())).unwrap_or(Idioma::En)
+    }
+
+    pub fn codigo(self) -> &'static str {
+        match self {
+            Idioma::Es => "es",
+            Idioma::En => "en",
+            Idioma::Pt => "pt",
+            Idioma::Fr => "fr",
+            Idioma::De => "de",
+            Idioma::It => "it",
         }
     }
 
@@ -22,12 +43,28 @@ impl Idioma {
         match self {
             Idioma::Es => &ES,
             Idioma::En => &EN,
+            Idioma::Pt => &PT,
+            Idioma::Fr => &FR,
+            Idioma::De => &DE,
+            Idioma::It => &IT,
         }
     }
 }
 
+/// Rellena una plantilla: `r("{n} fotos", &[("n", "3")])` → "3 fotos".
+fn r(plantilla: &str, pares: &[(&str, &str)]) -> String {
+    let mut s = plantilla.to_string();
+    for (clave, valor) in pares {
+        s = s.replace(&format!("{{{clave}}}"), valor);
+    }
+    s
+}
+
 pub struct Textos {
     pub idioma: Idioma,
+    /// Nombre del idioma en ese idioma, para el menú de Configuración.
+    pub nombre_idioma: &'static str,
+    pub interfaz_en: &'static str,
     pub subcarpeta: &'static str,
     pub agregar_fotos: &'static str,
     pub agregar_carpeta: &'static str,
@@ -75,12 +112,16 @@ pub struct Textos {
     pub idioma_sistema: &'static str,
     pub idioma_sistema_ayuda: &'static str,
     pub buscar_version: &'static str,
+    pub buscar_version_ayuda: &'static str,
+    pub auto_limpiar: &'static str,
+    pub auto_limpiar_ayuda: &'static str,
+    pub aviso_meta: &'static str,
+    pub aviso_meta_limpia: &'static str,
     pub pistas_titulo: &'static str,
     pub pistas_nota: &'static str,
     pub marca_agua_nota: &'static str,
     pub estado_pistas: &'static str,
     pub campo_pistas: &'static str,
-    pub buscar_version_ayuda: &'static str,
     pub trabajando: &'static str,
     pub nada_que_quitar: &'static str,
     pub estado_revisando: &'static str,
@@ -117,10 +158,207 @@ pub struct Textos {
     pub conservado: &'static str,
     pub content_credentials: &'static str,
     pub marca_xmp_etiqueta: &'static str,
+    // Plantillas
+    pub foto_1: &'static str,
+    pub fotos_n: &'static str,
+    pub p_revisando: &'static str,
+    pub p_quitando: &'static str,
+    pub p_mas: &'static str,
+    pub edicion_1: &'static str,
+    pub ediciones_n: &'static str,
+    /// created, edited, placed, cropped, resized, filtered, color_adjustments, converted, published
+    pub acciones: [&'static str; 9],
+    pub p_progreso: &'static str,
+    pub con_marca_1: &'static str,
+    pub con_marca_n: &'static str,
+    pub con_metadatos_1: &'static str,
+    pub con_metadatos_n: &'static str,
+    pub con_privados_1: &'static str,
+    pub con_privados_n: &'static str,
+    pub p_mas_privados: &'static str,
+    pub p_mas_metadatos: &'static str,
+    pub listo_1: &'static str,
+    pub listo_n: &'static str,
+    pub p_guardadas_en: &'static str,
+    pub p_no_se_pudieron: &'static str,
+    pub boton_marca: &'static str,
+    pub boton_limpiar: &'static str,
+    pub p_opcion_subcarpeta: &'static str,
+    pub p_valor_subcarpeta: &'static str,
+    pub p_opcion_subcarpeta_detalle: &'static str,
+    pub p_version: &'static str,
+    pub valor_reemplazar: &'static str,
+    pub bloque_1: &'static str,
+    pub bloques_n: &'static str,
+    pub serie_corto: &'static str,
+    pub autor_corto: &'static str,
+    /// composición con IA, creada con IA, algorítmica, composición sintética
+    pub tipos_ia: [&'static str; 4],
+    pub err_no_soportado: &'static str,
+    pub err_danado: &'static str,
+    pub err_io: &'static str,
+    pub err_verificacion: &'static str,
+}
+
+impl Textos {
+    pub fn fotos(&self, n: usize) -> String {
+        if n == 1 { self.foto_1.into() } else { r(self.fotos_n, &[("n", &n.to_string())]) }
+    }
+
+    pub fn revisando(&self, n: usize) -> String {
+        r(self.p_revisando, &[("fotos", &self.fotos(n))])
+    }
+
+    pub fn quitando(&self, n: usize) -> String {
+        r(self.p_quitando, &[("fotos", &self.fotos(n))])
+    }
+
+    pub fn mas(&self, n: usize) -> String {
+        r(self.p_mas, &[("n", &n.to_string())])
+    }
+
+    pub fn ediciones_corto(&self, n: usize) -> String {
+        if n == 1 { self.edicion_1.into() } else { r(self.ediciones_n, &[("n", &n.to_string())]) }
+    }
+
+    /// Nombre legible de una acción C2PA.
+    pub fn accion(&self, accion: &str) -> String {
+        let i = match accion {
+            "c2pa.created" => 0,
+            "c2pa.edited" => 1,
+            "c2pa.placed" => 2,
+            "c2pa.cropped" => 3,
+            "c2pa.resized" => 4,
+            "c2pa.filtered" => 5,
+            "c2pa.color_adjustments" => 6,
+            "c2pa.converted" => 7,
+            "c2pa.published" => 8,
+            otra => return otra.trim_start_matches("c2pa.").to_string(),
+        };
+        self.acciones[i].into()
+    }
+
+    pub fn progreso(&self, hechas: usize, total: usize) -> String {
+        r(self.p_progreso, &[("a", &hechas.to_string()), ("b", &total.to_string())])
+    }
+
+    fn de_total(&self, uno: &str, varios: &str, k: usize, total: usize) -> String {
+        r(if k == 1 { uno } else { varios }, &[("k", &k.to_string()), ("total", &self.fotos(total))])
+    }
+
+    pub fn con_marca(&self, k: usize, total: usize) -> String {
+        self.de_total(self.con_marca_1, self.con_marca_n, k, total)
+    }
+
+    pub fn con_metadatos(&self, k: usize, total: usize) -> String {
+        self.de_total(self.con_metadatos_1, self.con_metadatos_n, k, total)
+    }
+
+    pub fn con_privados(&self, k: usize, total: usize) -> String {
+        self.de_total(self.con_privados_1, self.con_privados_n, k, total)
+    }
+
+    pub fn mas_privados(&self, k: usize) -> String {
+        r(self.p_mas_privados, &[("fotos", &self.fotos(k))])
+    }
+
+    pub fn mas_metadatos(&self, k: usize) -> String {
+        r(self.p_mas_metadatos, &[("fotos", &self.fotos(k))])
+    }
+
+    pub fn listo(&self, n: usize) -> String {
+        if n == 1 { self.listo_1.into() } else { r(self.listo_n, &[("n", &n.to_string())]) }
+    }
+
+    pub fn guardadas_en(&self, carpeta: &str) -> String {
+        r(self.p_guardadas_en, &[("c", carpeta)])
+    }
+
+    pub fn no_se_pudieron(&self, n: usize) -> String {
+        r(self.p_no_se_pudieron, &[("fotos", &self.fotos(n))])
+    }
+
+    pub fn boton(&self, n: usize, privacidad: bool) -> String {
+        r(if privacidad { self.boton_limpiar } else { self.boton_marca }, &[("fotos", &self.fotos(n))])
+    }
+
+    pub fn opcion_subcarpeta(&self) -> String {
+        r(self.p_opcion_subcarpeta, &[("c", self.subcarpeta)])
+    }
+
+    pub fn valor_subcarpeta(&self) -> String {
+        r(self.p_valor_subcarpeta, &[("c", self.subcarpeta)])
+    }
+
+    pub fn opcion_subcarpeta_detalle(&self) -> String {
+        r(self.p_opcion_subcarpeta_detalle, &[("c", self.subcarpeta)])
+    }
+
+    pub fn version(&self, v: &str) -> String {
+        r(self.p_version, &[("v", v)])
+    }
+
+    pub fn valor_reemplazar(&self) -> &'static str {
+        self.valor_reemplazar
+    }
+
+    pub fn bloques_c2pa(&self, n: usize) -> String {
+        if n == 1 { self.bloque_1.into() } else { r(self.bloques_n, &[("n", &n.to_string())]) }
+    }
+
+    pub fn ediciones(&self, n: usize) -> String {
+        format!("Content Credentials · {}", self.ediciones_corto(n))
+    }
+
+    /// Lista corta de datos privados: "GPS · serie · autor".
+    pub fn lista_privados(&self, p: Privados) -> String {
+        let mut v = Vec::new();
+        if p.gps {
+            v.push("GPS");
+        }
+        if p.serie {
+            v.push(self.serie_corto);
+        }
+        if p.autor {
+            v.push(self.autor_corto);
+        }
+        v.join(" · ")
+    }
+
+    pub fn tipo_ia(&self, valor: &str) -> String {
+        let i = match valor {
+            "compositeWithTrainedAlgorithmicMedia" => 0,
+            "trainedAlgorithmicMedia" => 1,
+            "algorithmicMedia" => 2,
+            "compositeSynthetic" => 3,
+            otro => return otro.to_string(),
+        };
+        self.tipos_ia[i].into()
+    }
+
+    pub fn error(&self, e: &Error) -> String {
+        match e {
+            Error::NoSoportado => self.err_no_soportado.into(),
+            Error::Danado(que) => r(self.err_danado, &[("que", que)]),
+            Error::Io(err) => r(self.err_io, &[("err", &err.to_string())]),
+            Error::Verificacion => self.err_verificacion.into(),
+        }
+    }
+
+    pub fn tamano_archivo(&self, bytes: u64) -> String {
+        let s = if bytes >= 1_048_576 {
+            format!("{:.1} MB", bytes as f64 / 1_048_576.0)
+        } else {
+            format!("{} KB", bytes / 1024)
+        };
+        if self.idioma == Idioma::En { s } else { s.replace('.', ",") }
+    }
 }
 
 pub const ES: Textos = Textos {
     idioma: Idioma::Es,
+    nombre_idioma: "Español",
+    interfaz_en: "Interfaz en español",
     subcarpeta: "sin-ia",
     agregar_fotos: "Agregar fotos",
     agregar_carpeta: "Agregar carpeta",
@@ -136,7 +374,7 @@ pub const ES: Textos = Textos {
     soltar: "Suelta para revisar",
     revisando_detalle: "Buscando Content Credentials y marcas de IA en los metadatos.",
     limpiando_detalle: "La imagen se copia byte a byte, sin recomprimir.",
-    con_marca_detalle: "Instagram les pondría la etiqueta «Información de IA». Tigrito quita la marca sin tocar la imagen.",
+    con_marca_detalle: "Instagram, Facebook y Threads les pondrían la etiqueta «Información de IA». Tigrito quita la marca sin tocar la imagen.",
     privados_detalle: "Tigrito quitará la ubicación GPS, los números de serie y el autor.",
     ninguna_titulo: "Ninguna foto tiene marca de IA",
     ninguna_detalle: "Puedes subirlas tal cual.",
@@ -170,12 +408,16 @@ pub const ES: Textos = Textos {
     idioma_sistema: "Automático",
     idioma_sistema_ayuda: "Según el idioma del sistema",
     buscar_version: "Avisar de versiones nuevas",
+    buscar_version_ayuda: "Al abrir, consulta GitHub para ver si hay una versión nueva. No envía ningún dato de tus fotos.",
+    auto_limpiar: "Limpiar al soltar",
+    auto_limpiar_ayuda: "Las fotos se limpian solas al agregarlas, con el nivel y el destino elegidos.",
+    aviso_meta: "Instagram, Facebook y Threads mostrarán «Información de IA».",
+    aviso_meta_limpia: "Verificado: ya no tiene la marca que leen Instagram, Facebook y Threads.",
     pistas_titulo: "Otras pistas de IA en los metadatos",
     pistas_nota: "No hacen que Instagram ponga la etiqueta, pero delatan la herramienta. La limpieza profunda las quita.",
     marca_agua_nota: "Si la imagen se generó entera con IA, puede llevar además una marca de agua invisible en los píxeles (como SynthID de Google). No está en los metadatos y ninguna herramienta como Tigrito puede quitarla.",
     estado_pistas: "pistas de IA",
     campo_pistas: "Otras pistas",
-    buscar_version_ayuda: "Al abrir, consulta GitHub para ver si hay una versión nueva. No envía ningún dato de tus fotos.",
     trabajando: "Trabajando…",
     nada_que_quitar: "Nada que quitar",
     estado_revisando: "revisando…",
@@ -211,10 +453,49 @@ pub const ES: Textos = Textos {
     conservado: "conservado",
     content_credentials: "Content Credentials",
     marca_xmp_etiqueta: "Marca IA (XMP)",
+    foto_1: "1 foto",
+    fotos_n: "{n} fotos",
+    p_revisando: "Revisando {fotos}…",
+    p_quitando: "Limpiando {fotos}…",
+    p_mas: "y {n} más",
+    edicion_1: "1 edición firmada",
+    ediciones_n: "{n} ediciones firmadas",
+    acciones: ["Creada", "Editada", "Elemento añadido", "Recorte", "Cambio de tamaño", "Filtro", "Ajustes de color", "Conversión", "Publicada"],
+    p_progreso: "Limpiando {a} de {b}…",
+    con_marca_1: "1 de {total} tiene marca de IA",
+    con_marca_n: "{k} de {total} tienen marca de IA",
+    con_metadatos_1: "1 de {total} tiene metadatos",
+    con_metadatos_n: "{k} de {total} tienen metadatos",
+    con_privados_1: "1 de {total} tiene datos privados",
+    con_privados_n: "{k} de {total} tienen datos privados",
+    p_mas_privados: "  ·  Además, {fotos} con datos privados.",
+    p_mas_metadatos: "  ·  Además, {fotos} con otros metadatos.",
+    listo_1: "Listo: 1 foto limpia",
+    listo_n: "Listo: {n} fotos limpias",
+    p_guardadas_en: "Guardadas en la subcarpeta «{c}».",
+    p_no_se_pudieron: "  ·  {fotos} no se pudieron leer.",
+    boton_marca: "Quitar marca de {fotos}",
+    boton_limpiar: "Limpiar {fotos}",
+    p_opcion_subcarpeta: "Subcarpeta «{c}»",
+    p_valor_subcarpeta: "subcarpeta «{c}»",
+    p_opcion_subcarpeta_detalle: "Las fotos limpias se guardan en una subcarpeta «{c}» junto a las originales, que no se modifican.",
+    p_version: "Tigrito · versión {v}",
+    valor_reemplazar: "reemplazar originales",
+    bloque_1: "C2PA · 1 bloque",
+    bloques_n: "C2PA · {n} bloques",
+    serie_corto: "n.º de serie",
+    autor_corto: "autor",
+    tipos_ia: ["Composición con IA generativa", "Creada con IA generativa", "Creada por un algoritmo", "Composición con elementos sintéticos"],
+    err_no_soportado: "Formato no soportado. Tigrito lee JPG, PNG, WebP y HEIC.",
+    err_danado: "El archivo está dañado ({que}).",
+    err_io: "No se pudo leer o guardar el archivo: {err}",
+    err_verificacion: "La verificación falló; no se guardó nada.",
 };
 
 pub const EN: Textos = Textos {
     idioma: Idioma::En,
+    nombre_idioma: "English",
+    interfaz_en: "English interface",
     subcarpeta: "no-ai",
     agregar_fotos: "Add photos",
     agregar_carpeta: "Add folder",
@@ -230,7 +511,7 @@ pub const EN: Textos = Textos {
     soltar: "Drop to check",
     revisando_detalle: "Looking for Content Credentials and AI marks in the metadata.",
     limpiando_detalle: "The image is copied byte for byte, with no recompression.",
-    con_marca_detalle: "Instagram would label them “AI info”. Tigrito removes the mark without touching the image.",
+    con_marca_detalle: "Instagram, Facebook and Threads would label them “AI info”. Tigrito removes the mark without touching the image.",
     privados_detalle: "Tigrito will remove GPS location, serial numbers and author.",
     ninguna_titulo: "No photo has an AI mark",
     ninguna_detalle: "You can upload them as they are.",
@@ -264,12 +545,16 @@ pub const EN: Textos = Textos {
     idioma_sistema: "Automatic",
     idioma_sistema_ayuda: "Follows the system language",
     buscar_version: "Notify about new versions",
+    buscar_version_ayuda: "At startup, checks GitHub for a new version. No data about your photos is sent.",
+    auto_limpiar: "Clean on drop",
+    auto_limpiar_ayuda: "Photos are cleaned as soon as you add them, with the chosen level and destination.",
+    aviso_meta: "Instagram, Facebook and Threads will show “AI info”.",
+    aviso_meta_limpia: "Verified: it no longer has the mark Instagram, Facebook and Threads read.",
     pistas_titulo: "Other AI clues in the metadata",
     pistas_nota: "They don't make Instagram show the label, but they reveal the tool. Deep clean removes them.",
     marca_agua_nota: "If the image was generated entirely with AI, it may also carry an invisible watermark in the pixels (such as Google's SynthID). It isn't in the metadata, and no tool like Tigrito can remove it.",
     estado_pistas: "AI clues",
     campo_pistas: "Other clues",
-    buscar_version_ayuda: "At startup, checks GitHub for a new version. No data about your photos is sent.",
     trabajando: "Working…",
     nada_que_quitar: "Nothing to remove",
     estado_revisando: "checking…",
@@ -305,227 +590,608 @@ pub const EN: Textos = Textos {
     conservado: "kept",
     content_credentials: "Content Credentials",
     marca_xmp_etiqueta: "AI mark (XMP)",
+    foto_1: "1 photo",
+    fotos_n: "{n} photos",
+    p_revisando: "Checking {fotos}…",
+    p_quitando: "Cleaning {fotos}…",
+    p_mas: "and {n} more",
+    edicion_1: "1 signed edit",
+    ediciones_n: "{n} signed edits",
+    acciones: ["Created", "Edited", "Element placed", "Cropped", "Resized", "Filtered", "Color adjustments", "Converted", "Published"],
+    p_progreso: "Cleaning {a} of {b}…",
+    con_marca_1: "1 of {total} has an AI mark",
+    con_marca_n: "{k} of {total} have an AI mark",
+    con_metadatos_1: "1 of {total} has metadata",
+    con_metadatos_n: "{k} of {total} have metadata",
+    con_privados_1: "1 of {total} has private data",
+    con_privados_n: "{k} of {total} have private data",
+    p_mas_privados: "  ·  Also, {fotos} with private data.",
+    p_mas_metadatos: "  ·  Also, {fotos} with other metadata.",
+    listo_1: "Done: 1 photo cleaned",
+    listo_n: "Done: {n} photos cleaned",
+    p_guardadas_en: "Saved in the “{c}” subfolder.",
+    p_no_se_pudieron: "  ·  {fotos} couldn't be read.",
+    boton_marca: "Remove mark from {fotos}",
+    boton_limpiar: "Clean {fotos}",
+    p_opcion_subcarpeta: "“{c}” subfolder",
+    p_valor_subcarpeta: "“{c}” subfolder",
+    p_opcion_subcarpeta_detalle: "Cleaned photos are saved in a “{c}” subfolder next to the originals, which are left untouched.",
+    p_version: "Tigrito · version {v}",
+    valor_reemplazar: "replace originals",
+    bloque_1: "C2PA · 1 block",
+    bloques_n: "C2PA · {n} blocks",
+    serie_corto: "serial no.",
+    autor_corto: "author",
+    tipos_ia: ["Composite with generative AI", "Created with generative AI", "Algorithmic media", "Synthetic composite"],
+    err_no_soportado: "Unsupported format. Tigrito reads JPG, PNG, WebP and HEIC.",
+    err_danado: "The file is damaged.",
+    err_io: "Couldn't read or save the file: {err}",
+    err_verificacion: "Verification failed; nothing was saved.",
 };
 
-impl Textos {
-    fn es(&self) -> bool {
-        self.idioma == Idioma::Es
-    }
+pub const PT: Textos = Textos {
+    idioma: Idioma::Pt,
+    nombre_idioma: "Português",
+    interfaz_en: "Interface em português",
+    subcarpeta: "sem-ia",
+    agregar_fotos: "Adicionar fotos",
+    agregar_carpeta: "Adicionar pasta",
+    filtro_fotos: "Fotos",
+    modo_claro: "Modo claro",
+    modo_oscuro: "Modo escuro",
+    nueva_version: "Nova versão",
+    vacio_titulo: "Solte suas fotos aqui",
+    vacio_ayuda: "Ou use «Adicionar fotos» ou «Adicionar pasta». JPG, PNG, WebP e HEIC.",
+    vacio_explicacion: "O Tigrito remove as Content Credentials (C2PA) e a marca de IA\n\
+                        que o Instagram usa para o rótulo «Informações de IA».\n\
+                        A imagem não é recomprimida.",
+    soltar: "Solte para verificar",
+    revisando_detalle: "Procurando Content Credentials e marcas de IA nos metadados.",
+    limpiando_detalle: "A imagem é copiada byte a byte, sem recompressão.",
+    con_marca_detalle: "Instagram, Facebook e Threads colocariam o rótulo «Informações de IA». O Tigrito remove a marca sem mexer na imagem.",
+    privados_detalle: "O Tigrito vai remover a localização GPS, os números de série e o autor.",
+    ninguna_titulo: "Nenhuma foto tem marca de IA",
+    ninguna_detalle: "Você pode publicá-las como estão.",
+    ninguna_leida: "Não foi possível ler nenhuma foto",
+    abrir_carpeta: "Abrir pasta",
+    reemplazados: "Os originais foram substituídos.",
+    vaciar_lista: "Limpar lista",
+    quitar_de_lista: "Remover da lista",
+    guardar_en: "Salvar em",
+    opcion_subcarpeta_ayuda: "Os originais não são alterados",
+    opcion_reemplazar: "Substituir originais",
+    opcion_reemplazar_ayuda: "As fotos são sobrescritas",
+    quitar: "Remover",
+    nivel_ia: "Só a marca de IA",
+    nivel_ia_ayuda: "Mantém todos os outros metadados",
+    nivel_privados: "Marca de IA e dados privados",
+    nivel_privados_ayuda: "Também a localização GPS, os números de série e o autor",
+    nivel_todo: "Limpeza profunda",
+    nivel_todo_ayuda: "Todos os metadados. O perfil de cor e a orientação são mantidos;\nfotos HDR viram fotos normais.",
+    valor_nivel_ia: "só a marca de IA",
+    valor_nivel_privados: "marca de IA e dados privados",
+    valor_nivel_todo: "todos os metadados",
+    profunda_detalle: "A limpeza profunda vai remover todos os metadados; o perfil de cor e a orientação são mantidos.",
+    otros_metadatos: "Blocos",
+    nivel_ia_detalle: "Remove só o que faz o Instagram mostrar «Informações de IA»: as Content Credentials (C2PA) e a marca DigitalSourceType do XMP. Todo o resto (câmera, lente, data, localização, copyright) continua igual.",
+    nivel_privados_detalle: "Além da marca de IA, apaga a localização GPS (também cidade e país), os números de série da câmera e da lente e o nome do autor. Câmera, lente, data e copyright são mantidos.",
+    nivel_todo_detalle: "Apaga todos os metadados: EXIF, XMP, IPTC, comentários, C2PA e as imagens extras que alguns JPEG trazem no final. Só o perfil de cor (ICC) e a orientação são mantidos, porque fazem parte de como a foto aparece. Fotos HDR viram fotos normais.",
+    opcion_reemplazar_detalle: "As fotos limpas substituem as originais. Não dá para desfazer.",
+    configuracion: "Configurações",
+    etiqueta_idioma: "Idioma",
+    idioma_sistema: "Automático",
+    idioma_sistema_ayuda: "Segue o idioma do sistema",
+    buscar_version: "Avisar sobre novas versões",
+    buscar_version_ayuda: "Ao abrir, consulta o GitHub para ver se há uma nova versão. Nenhum dado das suas fotos é enviado.",
+    auto_limpiar: "Limpar ao soltar",
+    auto_limpiar_ayuda: "As fotos são limpas assim que você as adiciona, com o nível e o destino escolhidos.",
+    aviso_meta: "Instagram, Facebook e Threads vão mostrar «Informações de IA».",
+    aviso_meta_limpia: "Verificado: ela não tem mais a marca que Instagram, Facebook e Threads leem.",
+    pistas_titulo: "Outras pistas de IA nos metadados",
+    pistas_nota: "Não fazem o Instagram colocar o rótulo, mas revelam a ferramenta. A limpeza profunda as remove.",
+    marca_agua_nota: "Se a imagem foi gerada inteira com IA, ela pode ter também uma marca d'água invisível nos pixels (como o SynthID do Google). Ela não está nos metadados e nenhuma ferramenta como o Tigrito consegue removê-la.",
+    estado_pistas: "pistas de IA",
+    campo_pistas: "Outras pistas",
+    trabajando: "Trabalhando…",
+    nada_que_quitar: "Nada para remover",
+    estado_revisando: "verificando…",
+    estado_sin_marca: "sem marca",
+    estado_quitando: "removendo…",
+    estado_limpia: "limpa",
+    estado_error: "não foi possível ler",
+    marca_xmp: "marca de IA no XMP",
+    cerrar: "Fechar",
+    cargando_vista: "Carregando pré-visualização…",
+    sin_vista: "Sem pré-visualização para este formato",
+    seccion_ia: "Marca de IA",
+    sin_marca_ia: "Sem marca de IA",
+    herramienta: "Ferramenta",
+    firmado_por: "Assinado por",
+    tipo: "Tipo",
+    marca_iptc: "Marca IPTC no XMP",
+    ubicacion_gps: "Localização GPS",
+    numero_serie: "Número de série",
+    autor: "Autor",
+    si: "sim",
+    camara: "Câmera",
+    objetivo: "Lente",
+    fecha: "Data",
+    mostrar_en_carpeta: "Mostrar na pasta",
+    privados_nota: "Escolha «Marca de IA e dados privados» abaixo para apagá-los.",
+    historial: "Histórico de edições",
+    seccion_metadatos: "O que é removido",
+    seccion_cambios: "Antes → depois",
+    se_quitara: "será removido",
+    quitado: "✓ removido",
+    se_conserva: "mantido",
+    conservado: "mantido",
+    content_credentials: "Content Credentials",
+    marca_xmp_etiqueta: "Marca de IA (XMP)",
+    foto_1: "1 foto",
+    fotos_n: "{n} fotos",
+    p_revisando: "Verificando {fotos}…",
+    p_quitando: "Limpando {fotos}…",
+    p_mas: "e mais {n}",
+    edicion_1: "1 edição assinada",
+    ediciones_n: "{n} edições assinadas",
+    acciones: ["Criada", "Editada", "Elemento inserido", "Corte", "Redimensionada", "Filtro", "Ajustes de cor", "Conversão", "Publicada"],
+    p_progreso: "Limpando {a} de {b}…",
+    con_marca_1: "1 de {total} tem marca de IA",
+    con_marca_n: "{k} de {total} têm marca de IA",
+    con_metadatos_1: "1 de {total} tem metadados",
+    con_metadatos_n: "{k} de {total} têm metadados",
+    con_privados_1: "1 de {total} tem dados privados",
+    con_privados_n: "{k} de {total} têm dados privados",
+    p_mas_privados: "  ·  Além disso, {fotos} com dados privados.",
+    p_mas_metadatos: "  ·  Além disso, {fotos} com outros metadados.",
+    listo_1: "Pronto: 1 foto limpa",
+    listo_n: "Pronto: {n} fotos limpas",
+    p_guardadas_en: "Salvas na subpasta «{c}».",
+    p_no_se_pudieron: "  ·  Não foi possível ler {fotos}.",
+    boton_marca: "Remover marca de {fotos}",
+    boton_limpiar: "Limpar {fotos}",
+    p_opcion_subcarpeta: "Subpasta «{c}»",
+    p_valor_subcarpeta: "subpasta «{c}»",
+    p_opcion_subcarpeta_detalle: "As fotos limpas são salvas numa subpasta «{c}» ao lado das originais, que não são alteradas.",
+    p_version: "Tigrito · versão {v}",
+    valor_reemplazar: "substituir originais",
+    bloque_1: "C2PA · 1 bloco",
+    bloques_n: "C2PA · {n} blocos",
+    serie_corto: "n.º de série",
+    autor_corto: "autor",
+    tipos_ia: ["Composição com IA generativa", "Criada com IA generativa", "Criada por um algoritmo", "Composição com elementos sintéticos"],
+    err_no_soportado: "Formato não suportado. O Tigrito lê JPG, PNG, WebP e HEIC.",
+    err_danado: "O arquivo está danificado.",
+    err_io: "Não foi possível ler ou salvar o arquivo: {err}",
+    err_verificacion: "A verificação falhou; nada foi salvo.",
+};
 
-    pub fn fotos(&self, n: usize) -> String {
-        match (self.es(), n) {
-            (true, 1) => "1 foto".into(),
-            (true, n) => format!("{n} fotos"),
-            (false, 1) => "1 photo".into(),
-            (false, n) => format!("{n} photos"),
+pub const FR: Textos = Textos {
+    idioma: Idioma::Fr,
+    nombre_idioma: "Français",
+    interfaz_en: "Interface en français",
+    subcarpeta: "sans-ia",
+    agregar_fotos: "Ajouter des photos",
+    agregar_carpeta: "Ajouter un dossier",
+    filtro_fotos: "Photos",
+    modo_claro: "Mode clair",
+    modo_oscuro: "Mode sombre",
+    nueva_version: "Nouvelle version",
+    vacio_titulo: "Déposez vos photos ici",
+    vacio_ayuda: "Ou utilisez « Ajouter des photos » ou « Ajouter un dossier ». JPG, PNG, WebP et HEIC.",
+    vacio_explicacion: "Tigrito supprime les Content Credentials (C2PA) et la marque d'IA\n\
+                        qu'Instagram utilise pour l'étiquette « Infos IA ».\n\
+                        L'image n'est pas recompressée.",
+    soltar: "Déposez pour vérifier",
+    revisando_detalle: "Recherche de Content Credentials et de marques d'IA dans les métadonnées.",
+    limpiando_detalle: "L'image est copiée octet par octet, sans recompression.",
+    con_marca_detalle: "Instagram, Facebook et Threads leur mettraient l'étiquette « Infos IA ». Tigrito supprime la marque sans toucher à l'image.",
+    privados_detalle: "Tigrito supprimera la position GPS, les numéros de série et l'auteur.",
+    ninguna_titulo: "Aucune photo n'a de marque d'IA",
+    ninguna_detalle: "Vous pouvez les publier telles quelles.",
+    ninguna_leida: "Aucune photo n'a pu être lue",
+    abrir_carpeta: "Ouvrir le dossier",
+    reemplazados: "Les originaux ont été remplacés.",
+    vaciar_lista: "Vider la liste",
+    quitar_de_lista: "Retirer de la liste",
+    guardar_en: "Enregistrer dans",
+    opcion_subcarpeta_ayuda: "Les originaux ne sont pas modifiés",
+    opcion_reemplazar: "Remplacer les originaux",
+    opcion_reemplazar_ayuda: "Les photos sont écrasées",
+    quitar: "Supprimer",
+    nivel_ia: "Seulement la marque d'IA",
+    nivel_ia_ayuda: "Conserve toutes les autres métadonnées",
+    nivel_privados: "Marque d'IA et données privées",
+    nivel_privados_ayuda: "Aussi la position GPS, les numéros de série et l'auteur",
+    nivel_todo: "Nettoyage complet",
+    nivel_todo_ayuda: "Toutes les métadonnées. Le profil de couleur et l'orientation sont conservés ;\nles photos HDR deviennent des photos standard.",
+    valor_nivel_ia: "seulement la marque d'IA",
+    valor_nivel_privados: "marque d'IA et données privées",
+    valor_nivel_todo: "toutes les métadonnées",
+    profunda_detalle: "Le nettoyage complet supprimera toutes les métadonnées ; le profil de couleur et l'orientation sont conservés.",
+    otros_metadatos: "Blocs",
+    nivel_ia_detalle: "Supprime uniquement ce qui fait afficher « Infos IA » par Instagram : les Content Credentials (C2PA) et la marque DigitalSourceType du XMP. Tout le reste (appareil, objectif, date, position, copyright) reste identique.",
+    nivel_privados_detalle: "En plus de la marque d'IA, efface la position GPS (y compris ville et pays), les numéros de série de l'appareil et de l'objectif, et le nom de l'auteur. L'appareil, l'objectif, la date et le copyright sont conservés.",
+    nivel_todo_detalle: "Efface toutes les métadonnées : EXIF, XMP, IPTC, commentaires, C2PA et les images supplémentaires que certains JPEG contiennent à la fin. Seuls le profil de couleur (ICC) et l'orientation sont conservés, car ils font partie de l'apparence de la photo. Les photos HDR deviennent des photos standard.",
+    opcion_reemplazar_detalle: "Les photos nettoyées remplacent les originales. Impossible d'annuler.",
+    configuracion: "Paramètres",
+    etiqueta_idioma: "Langue",
+    idioma_sistema: "Automatique",
+    idioma_sistema_ayuda: "Suit la langue du système",
+    buscar_version: "Signaler les nouvelles versions",
+    buscar_version_ayuda: "Au démarrage, vérifie sur GitHub s'il existe une nouvelle version. Aucune donnée de vos photos n'est envoyée.",
+    auto_limpiar: "Nettoyer au dépôt",
+    auto_limpiar_ayuda: "Les photos sont nettoyées dès que vous les ajoutez, avec le niveau et la destination choisis.",
+    aviso_meta: "Instagram, Facebook et Threads afficheront « Infos IA ».",
+    aviso_meta_limpia: "Vérifié : elle n'a plus la marque que lisent Instagram, Facebook et Threads.",
+    pistas_titulo: "Autres indices d'IA dans les métadonnées",
+    pistas_nota: "Ils ne déclenchent pas l'étiquette d'Instagram, mais révèlent l'outil. Le nettoyage complet les supprime.",
+    marca_agua_nota: "Si l'image a été entièrement générée par IA, elle peut aussi contenir un filigrane invisible dans les pixels (comme SynthID de Google). Il n'est pas dans les métadonnées et aucun outil comme Tigrito ne peut le supprimer.",
+    estado_pistas: "indices d'IA",
+    campo_pistas: "Autres indices",
+    trabajando: "En cours…",
+    nada_que_quitar: "Rien à supprimer",
+    estado_revisando: "vérification…",
+    estado_sin_marca: "sans marque",
+    estado_quitando: "suppression…",
+    estado_limpia: "nettoyée",
+    estado_error: "illisible",
+    marca_xmp: "marque d'IA dans le XMP",
+    cerrar: "Fermer",
+    cargando_vista: "Chargement de l'aperçu…",
+    sin_vista: "Pas d'aperçu pour ce format",
+    seccion_ia: "Marque d'IA",
+    sin_marca_ia: "Pas de marque d'IA",
+    herramienta: "Outil",
+    firmado_por: "Signé par",
+    tipo: "Type",
+    marca_iptc: "Marque IPTC dans le XMP",
+    ubicacion_gps: "Position GPS",
+    numero_serie: "Numéro de série",
+    autor: "Auteur",
+    si: "oui",
+    camara: "Appareil",
+    objetivo: "Objectif",
+    fecha: "Date",
+    mostrar_en_carpeta: "Afficher dans le dossier",
+    privados_nota: "Choisissez « Marque d'IA et données privées » ci-dessous pour les effacer.",
+    historial: "Historique des modifications",
+    seccion_metadatos: "Ce qui est supprimé",
+    seccion_cambios: "Avant → après",
+    se_quitara: "sera supprimé",
+    quitado: "✓ supprimé",
+    se_conserva: "conservé",
+    conservado: "conservé",
+    content_credentials: "Content Credentials",
+    marca_xmp_etiqueta: "Marque d'IA (XMP)",
+    foto_1: "1 photo",
+    fotos_n: "{n} photos",
+    p_revisando: "Vérification de {fotos}…",
+    p_quitando: "Nettoyage de {fotos}…",
+    p_mas: "et {n} de plus",
+    edicion_1: "1 modification signée",
+    ediciones_n: "{n} modifications signées",
+    acciones: ["Créée", "Modifiée", "Élément ajouté", "Recadrage", "Redimensionnement", "Filtre", "Réglages de couleur", "Conversion", "Publiée"],
+    p_progreso: "Nettoyage {a} sur {b}…",
+    con_marca_1: "1 sur {total} a une marque d'IA",
+    con_marca_n: "{k} sur {total} ont une marque d'IA",
+    con_metadatos_1: "1 sur {total} a des métadonnées",
+    con_metadatos_n: "{k} sur {total} ont des métadonnées",
+    con_privados_1: "1 sur {total} a des données privées",
+    con_privados_n: "{k} sur {total} ont des données privées",
+    p_mas_privados: "  ·  En plus, {fotos} avec des données privées.",
+    p_mas_metadatos: "  ·  En plus, {fotos} avec d'autres métadonnées.",
+    listo_1: "Terminé : 1 photo nettoyée",
+    listo_n: "Terminé : {n} photos nettoyées",
+    p_guardadas_en: "Enregistrées dans le sous-dossier « {c} ».",
+    p_no_se_pudieron: "  ·  {fotos} n'ont pas pu être lues.",
+    boton_marca: "Supprimer la marque de {fotos}",
+    boton_limpiar: "Nettoyer {fotos}",
+    p_opcion_subcarpeta: "Sous-dossier « {c} »",
+    p_valor_subcarpeta: "sous-dossier « {c} »",
+    p_opcion_subcarpeta_detalle: "Les photos nettoyées sont enregistrées dans un sous-dossier « {c} » à côté des originales, qui ne sont pas modifiées.",
+    p_version: "Tigrito · version {v}",
+    valor_reemplazar: "remplacer les originaux",
+    bloque_1: "C2PA · 1 bloc",
+    bloques_n: "C2PA · {n} blocs",
+    serie_corto: "n° de série",
+    autor_corto: "auteur",
+    tipos_ia: ["Composition avec IA générative", "Créée avec l'IA générative", "Créée par un algorithme", "Composition avec éléments synthétiques"],
+    err_no_soportado: "Format non pris en charge. Tigrito lit JPG, PNG, WebP et HEIC.",
+    err_danado: "Le fichier est endommagé.",
+    err_io: "Impossible de lire ou d'enregistrer le fichier : {err}",
+    err_verificacion: "La vérification a échoué ; rien n'a été enregistré.",
+};
+
+pub const DE: Textos = Textos {
+    idioma: Idioma::De,
+    nombre_idioma: "Deutsch",
+    interfaz_en: "Oberfläche auf Deutsch",
+    subcarpeta: "ohne-ki",
+    agregar_fotos: "Fotos hinzufügen",
+    agregar_carpeta: "Ordner hinzufügen",
+    filtro_fotos: "Fotos",
+    modo_claro: "Heller Modus",
+    modo_oscuro: "Dunkler Modus",
+    nueva_version: "Neue Version",
+    vacio_titulo: "Fotos hier ablegen",
+    vacio_ayuda: "Oder „Fotos hinzufügen“ bzw. „Ordner hinzufügen“ verwenden. JPG, PNG, WebP und HEIC.",
+    vacio_explicacion: "Tigrito entfernt die Content Credentials (C2PA) und die KI-Markierung,\n\
+                        die Instagram für das Label „KI-Info“ verwendet.\n\
+                        Das Bild wird nicht neu komprimiert.",
+    soltar: "Zum Prüfen ablegen",
+    revisando_detalle: "Suche nach Content Credentials und KI-Markierungen in den Metadaten.",
+    limpiando_detalle: "Das Bild wird Byte für Byte kopiert, ohne neue Komprimierung.",
+    con_marca_detalle: "Instagram, Facebook und Threads würden sie mit „KI-Info“ kennzeichnen. Tigrito entfernt die Markierung, ohne das Bild zu verändern.",
+    privados_detalle: "Tigrito entfernt GPS-Standort, Seriennummern und Autor.",
+    ninguna_titulo: "Kein Foto hat eine KI-Markierung",
+    ninguna_detalle: "Du kannst sie so hochladen, wie sie sind.",
+    ninguna_leida: "Kein Foto konnte gelesen werden",
+    abrir_carpeta: "Ordner öffnen",
+    reemplazados: "Die Originale wurden ersetzt.",
+    vaciar_lista: "Liste leeren",
+    quitar_de_lista: "Aus der Liste entfernen",
+    guardar_en: "Speichern in",
+    opcion_subcarpeta_ayuda: "Die Originale bleiben unverändert",
+    opcion_reemplazar: "Originale ersetzen",
+    opcion_reemplazar_ayuda: "Die Fotos werden überschrieben",
+    quitar: "Entfernen",
+    nivel_ia: "Nur die KI-Markierung",
+    nivel_ia_ayuda: "Behält alle anderen Metadaten",
+    nivel_privados: "KI-Markierung und private Daten",
+    nivel_privados_ayuda: "Auch GPS-Standort, Seriennummern und Autor",
+    nivel_todo: "Gründliche Bereinigung",
+    nivel_todo_ayuda: "Alle Metadaten. Farbprofil und Ausrichtung bleiben erhalten;\nHDR-Fotos werden zu normalen Fotos.",
+    valor_nivel_ia: "nur die KI-Markierung",
+    valor_nivel_privados: "KI-Markierung und private Daten",
+    valor_nivel_todo: "alle Metadaten",
+    profunda_detalle: "Die gründliche Bereinigung entfernt alle Metadaten; Farbprofil und Ausrichtung bleiben erhalten.",
+    otros_metadatos: "Blöcke",
+    nivel_ia_detalle: "Entfernt nur, was Instagram „KI-Info“ anzeigen lässt: die Content Credentials (C2PA) und die DigitalSourceType-Markierung im XMP. Alles andere (Kamera, Objektiv, Datum, Standort, Copyright) bleibt gleich.",
+    nivel_privados_detalle: "Neben der KI-Markierung werden der GPS-Standort (auch Stadt und Land), die Seriennummern von Kamera und Objektiv und der Name des Autors gelöscht. Kamera, Objektiv, Datum und Copyright bleiben erhalten.",
+    nivel_todo_detalle: "Löscht alle Metadaten: EXIF, XMP, IPTC, Kommentare, C2PA und die zusätzlichen Bilder, die manche JPEGs am Ende enthalten. Nur Farbprofil (ICC) und Ausrichtung bleiben, da sie bestimmen, wie das Foto aussieht. HDR-Fotos werden zu normalen Fotos.",
+    opcion_reemplazar_detalle: "Die bereinigten Fotos ersetzen die Originale. Das lässt sich nicht rückgängig machen.",
+    configuracion: "Einstellungen",
+    etiqueta_idioma: "Sprache",
+    idioma_sistema: "Automatisch",
+    idioma_sistema_ayuda: "Folgt der Systemsprache",
+    buscar_version: "Über neue Versionen informieren",
+    buscar_version_ayuda: "Prüft beim Start auf GitHub, ob es eine neue Version gibt. Es werden keine Daten deiner Fotos gesendet.",
+    auto_limpiar: "Beim Ablegen bereinigen",
+    auto_limpiar_ayuda: "Fotos werden sofort beim Hinzufügen bereinigt, mit der gewählten Stufe und dem gewählten Ziel.",
+    aviso_meta: "Instagram, Facebook und Threads zeigen „KI-Info“ an.",
+    aviso_meta_limpia: "Geprüft: Die Markierung, die Instagram, Facebook und Threads lesen, ist entfernt.",
+    pistas_titulo: "Weitere KI-Hinweise in den Metadaten",
+    pistas_nota: "Sie lösen das Instagram-Label nicht aus, verraten aber das Werkzeug. Die gründliche Bereinigung entfernt sie.",
+    marca_agua_nota: "Wurde das Bild vollständig mit KI erzeugt, kann es zusätzlich ein unsichtbares Wasserzeichen in den Pixeln tragen (wie SynthID von Google). Es steht nicht in den Metadaten, und kein Werkzeug wie Tigrito kann es entfernen.",
+    estado_pistas: "KI-Hinweise",
+    campo_pistas: "Weitere Hinweise",
+    trabajando: "Wird bearbeitet…",
+    nada_que_quitar: "Nichts zu entfernen",
+    estado_revisando: "wird geprüft…",
+    estado_sin_marca: "keine Markierung",
+    estado_quitando: "wird entfernt…",
+    estado_limpia: "bereinigt",
+    estado_error: "nicht lesbar",
+    marca_xmp: "KI-Markierung im XMP",
+    cerrar: "Schließen",
+    cargando_vista: "Vorschau wird geladen…",
+    sin_vista: "Keine Vorschau für dieses Format",
+    seccion_ia: "KI-Markierung",
+    sin_marca_ia: "Keine KI-Markierung",
+    herramienta: "Werkzeug",
+    firmado_por: "Signiert von",
+    tipo: "Typ",
+    marca_iptc: "IPTC-Markierung im XMP",
+    ubicacion_gps: "GPS-Standort",
+    numero_serie: "Seriennummer",
+    autor: "Autor",
+    si: "ja",
+    camara: "Kamera",
+    objetivo: "Objektiv",
+    fecha: "Datum",
+    mostrar_en_carpeta: "Im Ordner anzeigen",
+    privados_nota: "Wähle unten „KI-Markierung und private Daten“, um sie zu löschen.",
+    historial: "Bearbeitungsverlauf",
+    seccion_metadatos: "Was entfernt wird",
+    seccion_cambios: "Vorher → nachher",
+    se_quitara: "wird entfernt",
+    quitado: "✓ entfernt",
+    se_conserva: "bleibt",
+    conservado: "erhalten",
+    content_credentials: "Content Credentials",
+    marca_xmp_etiqueta: "KI-Markierung (XMP)",
+    foto_1: "1 Foto",
+    fotos_n: "{n} Fotos",
+    p_revisando: "{fotos} werden geprüft…",
+    p_quitando: "{fotos} werden bereinigt…",
+    p_mas: "und {n} weitere",
+    edicion_1: "1 signierte Bearbeitung",
+    ediciones_n: "{n} signierte Bearbeitungen",
+    acciones: ["Erstellt", "Bearbeitet", "Element eingefügt", "Zugeschnitten", "Größe geändert", "Filter", "Farbanpassungen", "Konvertiert", "Veröffentlicht"],
+    p_progreso: "Bereinige {a} von {b}…",
+    con_marca_1: "1 von {total} hat eine KI-Markierung",
+    con_marca_n: "{k} von {total} haben eine KI-Markierung",
+    con_metadatos_1: "1 von {total} hat Metadaten",
+    con_metadatos_n: "{k} von {total} haben Metadaten",
+    con_privados_1: "1 von {total} hat private Daten",
+    con_privados_n: "{k} von {total} haben private Daten",
+    p_mas_privados: "  ·  Außerdem {fotos} mit privaten Daten.",
+    p_mas_metadatos: "  ·  Außerdem {fotos} mit anderen Metadaten.",
+    listo_1: "Fertig: 1 Foto bereinigt",
+    listo_n: "Fertig: {n} Fotos bereinigt",
+    p_guardadas_en: "Im Unterordner „{c}“ gespeichert.",
+    p_no_se_pudieron: "  ·  {fotos} konnten nicht gelesen werden.",
+    boton_marca: "Markierung von {fotos} entfernen",
+    boton_limpiar: "{fotos} bereinigen",
+    p_opcion_subcarpeta: "Unterordner „{c}“",
+    p_valor_subcarpeta: "Unterordner „{c}“",
+    p_opcion_subcarpeta_detalle: "Die bereinigten Fotos werden in einem Unterordner „{c}“ neben den Originalen gespeichert, die unverändert bleiben.",
+    p_version: "Tigrito · Version {v}",
+    valor_reemplazar: "Originale ersetzen",
+    bloque_1: "C2PA · 1 Block",
+    bloques_n: "C2PA · {n} Blöcke",
+    serie_corto: "Seriennr.",
+    autor_corto: "Autor",
+    tipos_ia: ["Komposition mit generativer KI", "Mit generativer KI erstellt", "Von einem Algorithmus erstellt", "Komposition mit synthetischen Elementen"],
+    err_no_soportado: "Format nicht unterstützt. Tigrito liest JPG, PNG, WebP und HEIC.",
+    err_danado: "Die Datei ist beschädigt.",
+    err_io: "Die Datei konnte nicht gelesen oder gespeichert werden: {err}",
+    err_verificacion: "Die Prüfung ist fehlgeschlagen; es wurde nichts gespeichert.",
+};
+
+pub const IT: Textos = Textos {
+    idioma: Idioma::It,
+    nombre_idioma: "Italiano",
+    interfaz_en: "Interfaccia in italiano",
+    subcarpeta: "senza-ia",
+    agregar_fotos: "Aggiungi foto",
+    agregar_carpeta: "Aggiungi cartella",
+    filtro_fotos: "Foto",
+    modo_claro: "Modalità chiara",
+    modo_oscuro: "Modalità scura",
+    nueva_version: "Nuova versione",
+    vacio_titulo: "Trascina qui le tue foto",
+    vacio_ayuda: "Oppure usa «Aggiungi foto» o «Aggiungi cartella». JPG, PNG, WebP e HEIC.",
+    vacio_explicacion: "Tigrito rimuove le Content Credentials (C2PA) e il contrassegno IA\n\
+                        che Instagram usa per l'etichetta «Info IA».\n\
+                        L'immagine non viene ricompressa.",
+    soltar: "Rilascia per controllare",
+    revisando_detalle: "Ricerca di Content Credentials e contrassegni IA nei metadati.",
+    limpiando_detalle: "L'immagine viene copiata byte per byte, senza ricompressione.",
+    con_marca_detalle: "Instagram, Facebook e Threads metterebbero l'etichetta «Info IA». Tigrito rimuove il contrassegno senza toccare l'immagine.",
+    privados_detalle: "Tigrito rimuoverà la posizione GPS, i numeri di serie e l'autore.",
+    ninguna_titulo: "Nessuna foto ha un contrassegno IA",
+    ninguna_detalle: "Puoi pubblicarle così come sono.",
+    ninguna_leida: "Non è stato possibile leggere nessuna foto",
+    abrir_carpeta: "Apri cartella",
+    reemplazados: "Gli originali sono stati sostituiti.",
+    vaciar_lista: "Svuota elenco",
+    quitar_de_lista: "Rimuovi dall'elenco",
+    guardar_en: "Salva in",
+    opcion_subcarpeta_ayuda: "Gli originali non vengono toccati",
+    opcion_reemplazar: "Sostituisci originali",
+    opcion_reemplazar_ayuda: "Le foto vengono sovrascritte",
+    quitar: "Rimuovi",
+    nivel_ia: "Solo il contrassegno IA",
+    nivel_ia_ayuda: "Conserva tutti gli altri metadati",
+    nivel_privados: "Contrassegno IA e dati privati",
+    nivel_privados_ayuda: "Anche posizione GPS, numeri di serie e autore",
+    nivel_todo: "Pulizia profonda",
+    nivel_todo_ayuda: "Tutti i metadati. Profilo colore e orientamento vengono conservati;\nle foto HDR diventano foto normali.",
+    valor_nivel_ia: "solo il contrassegno IA",
+    valor_nivel_privados: "contrassegno IA e dati privati",
+    valor_nivel_todo: "tutti i metadati",
+    profunda_detalle: "La pulizia profonda rimuoverà tutti i metadati; profilo colore e orientamento vengono conservati.",
+    otros_metadatos: "Blocchi",
+    nivel_ia_detalle: "Rimuove solo ciò che fa mostrare a Instagram «Info IA»: le Content Credentials (C2PA) e il contrassegno DigitalSourceType nell'XMP. Tutto il resto (fotocamera, obiettivo, data, posizione, copyright) resta uguale.",
+    nivel_privados_detalle: "Oltre al contrassegno IA, cancella la posizione GPS (anche città e paese), i numeri di serie di fotocamera e obiettivo e il nome dell'autore. Fotocamera, obiettivo, data e copyright vengono conservati.",
+    nivel_todo_detalle: "Cancella tutti i metadati: EXIF, XMP, IPTC, commenti, C2PA e le immagini extra che alcuni JPEG contengono alla fine. Si conservano solo il profilo colore (ICC) e l'orientamento, perché fanno parte di come appare la foto. Le foto HDR diventano foto normali.",
+    opcion_reemplazar_detalle: "Le foto pulite sostituiscono le originali. Non si può annullare.",
+    configuracion: "Impostazioni",
+    etiqueta_idioma: "Lingua",
+    idioma_sistema: "Automatica",
+    idioma_sistema_ayuda: "Segue la lingua del sistema",
+    buscar_version: "Avvisa delle nuove versioni",
+    buscar_version_ayuda: "All'avvio controlla su GitHub se c'è una nuova versione. Nessun dato delle tue foto viene inviato.",
+    auto_limpiar: "Pulisci al rilascio",
+    auto_limpiar_ayuda: "Le foto vengono pulite appena le aggiungi, con il livello e la destinazione scelti.",
+    aviso_meta: "Instagram, Facebook e Threads mostreranno «Info IA».",
+    aviso_meta_limpia: "Verificato: non ha più il contrassegno che leggono Instagram, Facebook e Threads.",
+    pistas_titulo: "Altri indizi di IA nei metadati",
+    pistas_nota: "Non fanno comparire l'etichetta su Instagram, ma rivelano lo strumento. La pulizia profonda li rimuove.",
+    marca_agua_nota: "Se l'immagine è stata generata interamente con l'IA, può avere anche una filigrana invisibile nei pixel (come SynthID di Google). Non è nei metadati e nessuno strumento come Tigrito può rimuoverla.",
+    estado_pistas: "indizi di IA",
+    campo_pistas: "Altri indizi",
+    trabajando: "In corso…",
+    nada_que_quitar: "Niente da rimuovere",
+    estado_revisando: "controllo…",
+    estado_sin_marca: "senza contrassegno",
+    estado_quitando: "rimozione…",
+    estado_limpia: "pulita",
+    estado_error: "non leggibile",
+    marca_xmp: "contrassegno IA nell'XMP",
+    cerrar: "Chiudi",
+    cargando_vista: "Caricamento anteprima…",
+    sin_vista: "Nessuna anteprima per questo formato",
+    seccion_ia: "Contrassegno IA",
+    sin_marca_ia: "Nessun contrassegno IA",
+    herramienta: "Strumento",
+    firmado_por: "Firmato da",
+    tipo: "Tipo",
+    marca_iptc: "Contrassegno IPTC nell'XMP",
+    ubicacion_gps: "Posizione GPS",
+    numero_serie: "Numero di serie",
+    autor: "Autore",
+    si: "sì",
+    camara: "Fotocamera",
+    objetivo: "Obiettivo",
+    fecha: "Data",
+    mostrar_en_carpeta: "Mostra nella cartella",
+    privados_nota: "Scegli «Contrassegno IA e dati privati» qui sotto per cancellarli.",
+    historial: "Cronologia delle modifiche",
+    seccion_metadatos: "Cosa viene rimosso",
+    seccion_cambios: "Prima → dopo",
+    se_quitara: "verrà rimosso",
+    quitado: "✓ rimosso",
+    se_conserva: "conservato",
+    conservado: "conservato",
+    content_credentials: "Content Credentials",
+    marca_xmp_etiqueta: "Contrassegno IA (XMP)",
+    foto_1: "1 foto",
+    fotos_n: "{n} foto",
+    p_revisando: "Controllo di {fotos}…",
+    p_quitando: "Pulizia di {fotos}…",
+    p_mas: "e altre {n}",
+    edicion_1: "1 modifica firmata",
+    ediciones_n: "{n} modifiche firmate",
+    acciones: ["Creata", "Modificata", "Elemento inserito", "Ritaglio", "Ridimensionamento", "Filtro", "Regolazioni colore", "Conversione", "Pubblicata"],
+    p_progreso: "Pulizia {a} di {b}…",
+    con_marca_1: "1 di {total} ha un contrassegno IA",
+    con_marca_n: "{k} di {total} hanno un contrassegno IA",
+    con_metadatos_1: "1 di {total} ha metadati",
+    con_metadatos_n: "{k} di {total} hanno metadati",
+    con_privados_1: "1 di {total} ha dati privati",
+    con_privados_n: "{k} di {total} hanno dati privati",
+    p_mas_privados: "  ·  Inoltre, {fotos} con dati privati.",
+    p_mas_metadatos: "  ·  Inoltre, {fotos} con altri metadati.",
+    listo_1: "Fatto: 1 foto pulita",
+    listo_n: "Fatto: {n} foto pulite",
+    p_guardadas_en: "Salvate nella sottocartella «{c}».",
+    p_no_se_pudieron: "  ·  Non è stato possibile leggere {fotos}.",
+    boton_marca: "Rimuovi contrassegno da {fotos}",
+    boton_limpiar: "Pulisci {fotos}",
+    p_opcion_subcarpeta: "Sottocartella «{c}»",
+    p_valor_subcarpeta: "sottocartella «{c}»",
+    p_opcion_subcarpeta_detalle: "Le foto pulite vengono salvate in una sottocartella «{c}» accanto alle originali, che non vengono modificate.",
+    p_version: "Tigrito · versione {v}",
+    valor_reemplazar: "sostituisci originali",
+    bloque_1: "C2PA · 1 blocco",
+    bloques_n: "C2PA · {n} blocchi",
+    serie_corto: "n. di serie",
+    autor_corto: "autore",
+    tipos_ia: ["Composizione con IA generativa", "Creata con IA generativa", "Creata da un algoritmo", "Composizione con elementi sintetici"],
+    err_no_soportado: "Formato non supportato. Tigrito legge JPG, PNG, WebP e HEIC.",
+    err_danado: "Il file è danneggiato.",
+    err_io: "Impossibile leggere o salvare il file: {err}",
+    err_verificacion: "La verifica non è riuscita; non è stato salvato nulla.",
+};
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn plantillas_completas_en_todos_los_idiomas() {
+        for i in Idioma::TODOS {
+            let t = i.textos();
+            assert_eq!(t.idioma, i);
+            for s in [t.fotos(1), t.fotos(3), t.con_marca(2, 5), t.listo(4), t.boton(2, true), t.opcion_subcarpeta_detalle(), t.progreso(1, 3)] {
+                assert!(!s.contains('{'), "{i:?}: plantilla sin rellenar: {s}");
+            }
         }
-    }
-
-    pub fn revisando(&self, n: usize) -> String {
-        if self.es() { format!("Revisando {}…", self.fotos(n)) } else { format!("Checking {}…", self.fotos(n)) }
-    }
-
-    pub fn quitando(&self, n: usize) -> String {
-        if self.es() { format!("Limpiando {}…", self.fotos(n)) } else { format!("Cleaning {}…", self.fotos(n)) }
-    }
-
-    pub fn mas(&self, n: usize) -> String {
-        if self.es() { format!("y {n} más") } else { format!("and {n} more") }
-    }
-
-    pub fn ediciones_corto(&self, n: usize) -> String {
-        match (self.es(), n == 1) {
-            (true, true) => "1 edición firmada".into(),
-            (true, false) => format!("{n} ediciones firmadas"),
-            (false, true) => "1 signed edit".into(),
-            (false, false) => format!("{n} signed edits"),
-        }
-    }
-
-    /// Nombre legible de una acción C2PA.
-    pub fn accion(&self, accion: &str) -> String {
-        let (es, en) = match accion {
-            "c2pa.created" => ("Creada", "Created"),
-            "c2pa.edited" => ("Editada", "Edited"),
-            "c2pa.placed" => ("Elemento añadido", "Element placed"),
-            "c2pa.cropped" => ("Recorte", "Cropped"),
-            "c2pa.resized" => ("Cambio de tamaño", "Resized"),
-            "c2pa.filtered" => ("Filtro", "Filtered"),
-            "c2pa.color_adjustments" => ("Ajustes de color", "Color adjustments"),
-            "c2pa.converted" => ("Conversión", "Converted"),
-            "c2pa.published" => ("Publicada", "Published"),
-            otra => return otra.trim_start_matches("c2pa.").to_string(),
-        };
-        if self.es() { es.into() } else { en.into() }
-    }
-
-    pub fn progreso(&self, hechas: usize, total: usize) -> String {
-        if self.es() { format!("Limpiando {hechas} de {total}…") } else { format!("Cleaning {hechas} of {total}…") }
-    }
-
-    pub fn con_marca(&self, k: usize, total: usize) -> String {
-        match (self.es(), k == 1) {
-            (true, true) => format!("1 de {} tiene marca de IA", self.fotos(total)),
-            (true, false) => format!("{k} de {} tienen marca de IA", self.fotos(total)),
-            (false, true) => format!("1 of {} has an AI mark", self.fotos(total)),
-            (false, false) => format!("{k} of {} have an AI mark", self.fotos(total)),
-        }
-    }
-
-    pub fn con_metadatos(&self, k: usize, total: usize) -> String {
-        match (self.es(), k == 1) {
-            (true, true) => format!("1 de {} tiene metadatos", self.fotos(total)),
-            (true, false) => format!("{k} de {} tienen metadatos", self.fotos(total)),
-            (false, true) => format!("1 of {} has metadata", self.fotos(total)),
-            (false, false) => format!("{k} of {} have metadata", self.fotos(total)),
-        }
-    }
-
-    pub fn con_privados(&self, k: usize, total: usize) -> String {
-        match (self.es(), k == 1) {
-            (true, true) => format!("1 de {} tiene datos privados", self.fotos(total)),
-            (true, false) => format!("{k} de {} tienen datos privados", self.fotos(total)),
-            (false, true) => format!("1 of {} has private data", self.fotos(total)),
-            (false, false) => format!("{k} of {} have private data", self.fotos(total)),
-        }
-    }
-
-    pub fn mas_privados(&self, k: usize) -> String {
-        if self.es() {
-            format!("  ·  Además, {} con datos privados.", self.fotos(k))
-        } else {
-            format!("  ·  Also, {} with private data.", self.fotos(k))
-        }
-    }
-
-    pub fn mas_metadatos(&self, k: usize) -> String {
-        if self.es() {
-            format!("  ·  Además, {} con otros metadatos.", self.fotos(k))
-        } else {
-            format!("  ·  Also, {} with other metadata.", self.fotos(k))
-        }
-    }
-
-    pub fn listo(&self, n: usize) -> String {
-        match (self.es(), n == 1) {
-            (true, true) => "Listo: 1 foto limpia".into(),
-            (true, false) => format!("Listo: {n} fotos limpias"),
-            (false, _) => format!("Done: {} cleaned", self.fotos(n)),
-        }
-    }
-
-    pub fn guardadas_en(&self, carpeta: &str) -> String {
-        if self.es() {
-            format!("Guardadas en la subcarpeta «{carpeta}».")
-        } else {
-            format!("Saved in the “{carpeta}” subfolder.")
-        }
-    }
-
-    pub fn no_se_pudieron(&self, n: usize) -> String {
-        if self.es() {
-            format!("  ·  {} no se pudieron leer.", self.fotos(n))
-        } else {
-            format!("  ·  {} couldn't be read.", self.fotos(n))
-        }
-    }
-
-    pub fn boton(&self, n: usize, privacidad: bool) -> String {
-        match (self.es(), privacidad) {
-            (true, false) => format!("Quitar marca de {}", self.fotos(n)),
-            (true, true) => format!("Limpiar {}", self.fotos(n)),
-            (false, false) => format!("Remove mark from {}", self.fotos(n)),
-            (false, true) => format!("Clean {}", self.fotos(n)),
-        }
-    }
-
-    pub fn opcion_subcarpeta(&self) -> String {
-        if self.es() { format!("Subcarpeta «{}»", self.subcarpeta) } else { format!("“{}” subfolder", self.subcarpeta) }
-    }
-
-    pub fn valor_subcarpeta(&self) -> String {
-        if self.es() { format!("subcarpeta «{}»", self.subcarpeta) } else { format!("“{}” subfolder", self.subcarpeta) }
-    }
-
-    pub fn opcion_subcarpeta_detalle(&self) -> String {
-        if self.es() {
-            format!("Las fotos limpias se guardan en una subcarpeta «{}» junto a las originales, que no se modifican.", self.subcarpeta)
-        } else {
-            format!("Cleaned photos are saved in a “{}” subfolder next to the originals, which are left untouched.", self.subcarpeta)
-        }
-    }
-
-    pub fn version(&self, v: &str) -> String {
-        if self.es() { format!("Tigrito · versión {v}") } else { format!("Tigrito · version {v}") }
-    }
-
-    pub fn valor_reemplazar(&self) -> &'static str {
-        if self.es() { "reemplazar originales" } else { "replace originals" }
-    }
-
-    pub fn bloques_c2pa(&self, n: usize) -> String {
-        match (self.es(), n == 1) {
-            (true, true) => "C2PA · 1 bloque".into(),
-            (true, false) => format!("C2PA · {n} bloques"),
-            (false, true) => "C2PA · 1 block".into(),
-            (false, false) => format!("C2PA · {n} blocks"),
-        }
-    }
-
-    pub fn ediciones(&self, n: usize) -> String {
-        match (self.es(), n == 1) {
-            (true, true) => "Content Credentials · 1 edición firmada".into(),
-            (true, false) => format!("Content Credentials · {n} ediciones firmadas"),
-            (false, true) => "Content Credentials · 1 signed edit".into(),
-            (false, false) => format!("Content Credentials · {n} signed edits"),
-        }
-    }
-
-    /// Lista corta de datos privados: "GPS · serie · autor".
-    pub fn lista_privados(&self, p: Privados) -> String {
-        let mut v = Vec::new();
-        if p.gps {
-            v.push("GPS");
-        }
-        if p.serie {
-            v.push(if self.es() { "n.º de serie" } else { "serial no." });
-        }
-        if p.autor {
-            v.push(if self.es() { "autor" } else { "author" });
-        }
-        v.join(" · ")
-    }
-
-    pub fn tipo_ia(&self, valor: &str) -> String {
-        let (es, en) = match valor {
-            "compositeWithTrainedAlgorithmicMedia" => ("Composición con IA generativa", "Composite with generative AI"),
-            "trainedAlgorithmicMedia" => ("Creada con IA generativa", "Created with generative AI"),
-            "algorithmicMedia" => ("Creada por un algoritmo", "Algorithmic media"),
-            "compositeSynthetic" => ("Composición con elementos sintéticos", "Synthetic composite"),
-            otro => return otro.to_string(),
-        };
-        if self.es() { es.into() } else { en.into() }
-    }
-
-    pub fn error(&self, e: &Error) -> String {
-        let es = self.es();
-        match e {
-            Error::NoSoportado if es => "Formato no soportado. Tigrito lee JPG, PNG, WebP y HEIC.".into(),
-            Error::NoSoportado => "Unsupported format. Tigrito reads JPG, PNG, WebP and HEIC.".into(),
-            Error::Danado(que) if es => format!("El archivo está dañado ({que})."),
-            Error::Danado(_) => "The file is damaged.".into(),
-            Error::Io(err) if es => format!("No se pudo leer o guardar el archivo: {err}"),
-            Error::Io(err) => format!("Couldn't read or save the file: {err}"),
-            Error::Verificacion if es => "La verificación falló; no se guardó nada.".into(),
-            Error::Verificacion => "Verification failed; nothing was saved.".into(),
-        }
-    }
-
-    pub fn tamano_archivo(&self, bytes: u64) -> String {
-        if bytes >= 1_048_576 {
-            format!("{:.1} MB", bytes as f64 / 1_048_576.0)
-        } else {
-            format!("{} KB", bytes / 1024)
-        }
+        assert_eq!(Idioma::de_codigo("pt-BR"), Idioma::Pt);
+        assert_eq!(Idioma::de_codigo("de_DE"), Idioma::De);
+        assert_eq!(Idioma::de_codigo("ja-JP"), Idioma::En);
     }
 }
