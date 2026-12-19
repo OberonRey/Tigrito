@@ -136,12 +136,12 @@ Tigrito funciona entero en tu computador: tus fotos y sus datos nunca salen de �
 
 ## Política de firma de código
 
-Las versiones para Windows se firman mediante el programa de código abierto de [SignPath Foundation](https://signpath.org/) (solicitud en curso): *firma de código gratuita proporcionada por [SignPath.io](https://about.signpath.io/), certificado de [SignPath Foundation](https://signpath.org/)*.
+**Por ahora, las versiones para Windows no están firmadas.** Se solicitó la firma gratuita del programa de código abierto de [SignPath Foundation](https://signpath.org/). Si se aprueba, las versiones se firmarán con esta política: *firma de código gratuita proporcionada por [SignPath.io](https://about.signpath.io/), certificado de [SignPath Foundation](https://signpath.org/)*.
 
 - **Autores y revisores:** [Nicolas Matias Fuentes Hernandez](https://github.com/OberonRey)
 - **Aprobadores:** [Nicolas Matias Fuentes Hernandez](https://github.com/OberonRey)
-- Cada versión la compila GitHub Actions a partir del código público de este repositorio, y cada solicitud de firma se aprueba a mano.
-- Solo se firma el ejecutable de Tigrito.
+- Cada versión la compila GitHub Actions a partir del código público de este repositorio, y cada solicitud de firma se aprobará a mano.
+- Solo se firmarán el ejecutable y el instalador de Tigrito.
 
 ## Licencia
 

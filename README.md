@@ -136,12 +136,12 @@ Tigrito works entirely on your computer: your photos and their data never leave 
 
 ## Code signing policy
 
-Windows releases are signed through the [SignPath Foundation](https://signpath.org/) open-source program (application in progress): *free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)*.
+**For now, Windows releases are not signed.** Free signing has been requested from the [SignPath Foundation](https://signpath.org/) open-source program. If approved, releases will be signed under this policy: *free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)*.
 
 - **Committers and reviewers:** [Nicolas Matias Fuentes Hernandez](https://github.com/OberonRey)
 - **Approvers:** [Nicolas Matias Fuentes Hernandez](https://github.com/OberonRey)
-- Every release is built by GitHub Actions from the public source code in this repository, and each signing request is approved manually.
-- Only Tigrito's own executable is signed.
+- Every release is built by GitHub Actions from the public source code in this repository, and each signing request will be approved manually.
+- Only Tigrito's own executable and installer will be signed.
 
 ## License
 
