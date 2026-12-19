@@ -5,7 +5,7 @@ name: Web
 on:
   push:
     branches: [main]
-    paths: ["web/**", "assets/**", "docs/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "nucleo/**", "assets/**", "docs/**", "Cargo.lock", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,10 +25,20 @@ jobs:
       url: ${{ steps.despliegue.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      # Tigrito en el navegador: el núcleo compilado a WebAssembly.
+      - name: Compilar el núcleo para el navegador
+        run: |
+          V=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | grep version | head -1 | cut -d '"' -f 2)
+          cargo install wasm-bindgen-cli --version "$V" --locked
+          cargo build -p tigrito-web --release --target wasm32-unknown-unknown
+          wasm-bindgen --target web --no-typescript --out-dir _sitio/wasm target/wasm32-unknown-unknown/release/tigrito_web.wasm
       - name: Armar la web
         run: |
-          mkdir _sitio
-          cp web/* _sitio/
+          mkdir -p _sitio
+          cp web/*.html web/*.css web/*.js _sitio/
           cp assets/icono.png assets/icono-256.png assets/fuentes/Manrope-Variable.ttf _sitio/
           cp docs/captura.png docs/captura-oscuro.png _sitio/
       - uses: actions/configure-pages@v5

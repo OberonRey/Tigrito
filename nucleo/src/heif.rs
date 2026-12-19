@@ -163,7 +163,7 @@ pub fn limpiar(d: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::limpieza::{analizar, c2pa, limpiar as limpiar_todo};
+    use crate::{analizar, c2pa, limpiar as limpiar_todo};
 
     fn caja(tipo: &[u8; 4], contenido: &[u8]) -> Vec<u8> {
         let mut v = ((contenido.len() + 8) as u32).to_be_bytes().to_vec();

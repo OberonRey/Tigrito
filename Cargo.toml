@@ -9,14 +9,18 @@ license = "MIT"
 readme = "README.md"
 
 [dependencies]
+tigrito-nucleo = { path = "nucleo" }
 eframe = { version = "0.38.0", features = ["persistence"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "webp"] }
 jpeg-decoder = { version = "0.3.2", default-features = false }
-miniz_oxide = "0.9.1"
-regex = "1.13.2"
 rfd = "0.18.0"
 sys-locale = "0.3.2"
 ureq = { version = "3.6.0", default-features = false, features = ["native-tls"] }
+
+[workspace]
+members = [".", "nucleo", "web/wasm"]
+# La app de escritorio y su núcleo; el módulo web se compila aparte para wasm32.
+default-members = [".", "nucleo"]
 
 [profile.release]
 strip = true

@@ -2,7 +2,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actualizacion;
-mod limpieza;
+// El núcleo (análisis y limpieza) está en la biblioteca `tigrito-nucleo`,
+// que también usa la versión web.
+use tigrito_nucleo as limpieza;
 mod textos;
 mod vista;
 

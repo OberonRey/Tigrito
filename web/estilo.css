@@ -1,0 +1,140 @@
+/* Web de Tigrito. Una columna, mucho aire, un solo color de acento. */
+@font-face {
+  font-family: "Manrope";
+  src: url("Manrope-Variable.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --fondo: #fbfaf8;
+  --texto: #1d1b19;
+  --suave: #5d5853;
+  --tenue: #8a847e;
+  --linea: #e4e1dc;
+  --superficie: #f2f0ec;
+  --acento: #d9560b;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #141414;
+    --texto: #ecebe8;
+    --suave: #a9a6a1;
+    --tenue: #7d7a75;
+    --linea: #2b2a28;
+    --superficie: #1d1c1b;
+    --acento: #f2792b;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration-color: var(--linea); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+.columna { max-width: 680px; margin: 0 auto; padding: 0 24px; }
+
+/* Cabecera */
+header { padding: 28px 0 0; }
+header .columna { display: flex; align-items: center; gap: 10px; }
+.marca { display: flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; }
+.marca img { width: 28px; height: 28px; }
+nav { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 14.5px; }
+nav a { color: var(--suave); text-decoration: none; }
+nav a:hover { color: var(--texto); }
+.idiomas { display: flex; gap: 2px; }
+.idiomas button {
+  font: inherit; font-size: 13px; font-weight: 600; padding: 2px 6px; border: 0; border-radius: 4px;
+  background: transparent; color: var(--tenue); cursor: pointer;
+}
+.idiomas button[aria-pressed="true"] { color: var(--texto); text-decoration: underline; text-underline-offset: 4px; }
+
+/* Texto */
+h1 { font-size: clamp(30px, 5vw, 40px); line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 20px; }
+h2 { font-size: 13.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--tenue); margin: 0 0 14px; }
+p { margin: 0 0 16px; }
+.suave { color: var(--suave); }
+.pequeno { font-size: 14.5px; color: var(--tenue); }
+section { padding: 44px 0; border-top: 1px solid var(--linea); }
+.portada { padding: 72px 0 48px; border: 0; }
+ul.simple { margin: 0 0 16px; padding-left: 20px; }
+ul.simple li { margin: 4px 0; }
+code { font-size: 0.9em; background: var(--superficie); padding: 1px 5px; border-radius: 4px; }
+
+/* Botones */
+.boton {
+  display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 650; font-size: 15.5px;
+  text-decoration: none; border: 1px solid var(--texto); color: var(--texto); background: transparent;
+}
+.boton.principal { background: var(--texto); color: var(--fondo); }
+.boton:hover { opacity: 0.85; }
+.descarga-principal { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 28px 0 10px; }
+.descarga-principal .detalle { font-size: 14px; color: var(--tenue); }
+
+/* Captura */
+figure { margin: 8px 0 0; }
+figure img { width: 100%; display: block; border-radius: 10px; border: 1px solid var(--linea); }
+figcaption { font-size: 13.5px; color: var(--tenue); margin-top: 10px; }
+
+/* Tabla de descargas */
+.descargas { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+.descargas td { padding: 12px 0; border-bottom: 1px solid var(--linea); vertical-align: top; }
+.descargas td:last-child { text-align: right; white-space: nowrap; padding-left: 16px; }
+.descargas .nota { display: block; font-size: 13.5px; color: var(--tenue); }
+
+footer { padding: 36px 0 56px; font-size: 13.5px; color: var(--tenue); border-top: 1px solid var(--linea); }
+footer .columna { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+
+/* Idioma: solo se ve el elegido */
+html[lang="es"] [lang="en"], html[lang="en"] [lang="es"] { display: none !important; }
+
+/* ---------- Limpiar en el navegador ---------- */
+.zona {
+  display: block; border: 1.5px dashed var(--linea); border-radius: 12px; padding: 40px 20px;
+  text-align: center; cursor: pointer; transition: border-color .15s, background .15s; margin: 8px 0 20px;
+}
+.zona:hover, .zona.encima { border-color: var(--texto); background: var(--superficie); }
+.zona strong { display: block; font-size: 17px; font-weight: 650; }
+.zona span { font-size: 14px; color: var(--tenue); }
+.zona input { display: none; }
+.opciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 6px; }
+.opciones label { color: var(--tenue); font-size: 14.5px; }
+select {
+  font: inherit; font-size: 15px; font-weight: 600; color: var(--texto); background: var(--superficie);
+  border: 1px solid var(--linea); border-radius: 6px; padding: 6px 10px; cursor: pointer;
+}
+.explicacion { font-size: 14px; color: var(--tenue); margin: 0 0 28px; }
+.lista { list-style: none; margin: 12px 0 0; padding: 0; }
+.lista li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.miniatura { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--superficie); flex: none; }
+.lista .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15.5px; font-weight: 600; }
+.lista .detalle { display: block; font-weight: 500; font-size: 13px; color: var(--tenue); overflow: hidden; text-overflow: ellipsis; }
+.estado { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.estado.marca { color: var(--acento); }
+.estado.limpia { color: #15803d; }
+.estado.error { color: #b91c1c; }
+.estado.nada { color: var(--tenue); font-weight: 500; }
+.lista a { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 24px; }
+.acciones button { font: inherit; cursor: pointer; }
+.acciones button.boton:disabled { opacity: .35; cursor: default; }
+.acciones .enlace { background: none; border: 0; padding: 0; color: var(--suave); text-decoration: underline; text-decoration-color: var(--linea); text-underline-offset: 3px; font-size: 14.5px; }
+.oculto { display: none !important; }
+@media (prefers-color-scheme: dark) {
+  .estado.limpia { color: #4ade80; }
+  .estado.error { color: #f87171; }
+}
+
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  nav .ocultable { display: none; }
+  .portada { padding-top: 48px; }
+  .descargas td:last-child { padding-left: 8px; }
+}

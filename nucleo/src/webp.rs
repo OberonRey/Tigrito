@@ -135,7 +135,7 @@ pub fn limpiar_todo(d: &[u8]) -> Result<Vec<u8>, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::limpieza::{analizar, c2pa, limpiar as limpiar_todo};
+    use crate::{analizar, c2pa, limpiar as limpiar_todo};
 
     fn webp(bloques: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
         let mut v = b"RIFF\0\0\0\0WEBP".to_vec();

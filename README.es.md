@@ -6,7 +6,7 @@
 
 **Tigrito** es una aplicación de escritorio para **Windows, macOS y Linux**, escrita en Rust, que quita de tus fotos los metadatos que hacen que Instagram (y otras redes de Meta) les pongan la etiqueta **"Información de IA"**. También puede quitar datos privados como la ubicación GPS.
 
-**[⬇ Descargar la última versión](https://github.com/OberonRey/Tigrito/releases/latest)**: sin instalación. · **Web:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
+**[⬇ Descargar la última versión](https://github.com/OberonRey/Tigrito/releases/latest)** · **[Usarlo en el navegador](https://oberonrey.github.io/Tigrito/limpiar.html)**, sin instalar nada: las fotos se procesan en tu dispositivo. · **Web:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
 
 | Modo claro | Modo oscuro |
 |---|---|
@@ -93,7 +93,8 @@ El aviso de versión nueva hace una sola consulta a la API de GitHub al abrir la
 
 | Archivo | Qué hace |
 |---|---|
-| [`src/limpieza/`](src/limpieza) | Análisis y limpieza: un módulo por formato, más XMP, EXIF y C2PA |
+| [`nucleo/`](nucleo) | La biblioteca central (análisis y limpieza): un módulo por formato, más XMP, EXIF y C2PA. La usan la app de escritorio y la versión web |
+| [`web/`](web) | La web y la versión para el navegador (`web/wasm`, el núcleo compilado a WebAssembly) |
 | [`src/main.rs`](src/main.rs) | La ventana, hecha con [egui](https://github.com/emilk/egui) |
 | [`src/vista.rs`](src/vista.rs) | Vistas previas (los JPEG se decodifican reducidos) |
 | [`src/textos.rs`](src/textos.rs) | Textos en español e inglés |
@@ -120,7 +121,7 @@ cargo test
 Para probar con fotos reales (guarda las limpias en `<carpeta>/sin-ia`):
 
 ```sh
-TIGRITO_FOTOS=/ruta/a/fotos cargo test --release -- --ignored --nocapture
+TIGRITO_FOTOS=/ruta/a/fotos cargo test --release -p tigrito-nucleo -- --ignored --nocapture
 ```
 
 ## Límites

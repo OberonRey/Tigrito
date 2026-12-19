@@ -6,7 +6,7 @@
 
 **Tigrito** is a small desktop app for **Windows, macOS and Linux**, written in Rust, that removes the metadata that makes Instagram (and other Meta apps) show the **"AI info"** label on your photos. It can also remove private data such as your GPS location.
 
-**[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)**: no installation needed. · **Website:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
+**[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)** · **[Use it in your browser](https://oberonrey.github.io/Tigrito/limpiar.html)**, nothing to install: photos are processed on your device. · **Website:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
 
 | Light mode | Dark mode |
 |---|---|
@@ -93,7 +93,8 @@ The update check sends a single request to the GitHub API at startup (it can be 
 
 | File | What it does |
 |---|---|
-| [`src/limpieza/`](src/limpieza) | Analysis and cleanup: one module per format, plus XMP, EXIF and C2PA |
+| [`nucleo/`](nucleo) | The core library (analysis and cleanup): one module per format, plus XMP, EXIF and C2PA. Used by the desktop app and the web version |
+| [`web/`](web) | The website, and the in-browser version (`web/wasm`, the core compiled to WebAssembly) |
 | [`src/main.rs`](src/main.rs) | The window, built with [egui](https://github.com/emilk/egui) |
 | [`src/vista.rs`](src/vista.rs) | Previews (JPEGs are decoded at reduced size) |
 | [`src/textos.rs`](src/textos.rs) | Spanish and English texts |
@@ -120,7 +121,7 @@ cargo test
 To test with real photos (clean copies go to `<folder>/sin-ia`):
 
 ```sh
-TIGRITO_FOTOS=/path/to/photos cargo test --release -- --ignored --nocapture
+TIGRITO_FOTOS=/path/to/photos cargo test --release -p tigrito-nucleo -- --ignored --nocapture
 ```
 
 ## Limitations

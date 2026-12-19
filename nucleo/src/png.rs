@@ -188,7 +188,7 @@ impl Crc32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::limpieza::{analizar, c2pa, limpiar as limpiar_todo};
+    use crate::{analizar, c2pa, limpiar as limpiar_todo};
 
     fn png(bloques: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
         let mut v = FIRMA.to_vec();

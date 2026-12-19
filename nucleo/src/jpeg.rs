@@ -305,7 +305,7 @@ pub fn limpiar(datos: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::limpieza::{analizar, limpiar as limpiar_todo};
+    use crate::{analizar, limpiar as limpiar_todo};
 
     pub fn segmento(marcador: u8, contenido: &[u8]) -> Vec<u8> {
         let mut v = vec![0xFF, marcador];
@@ -405,7 +405,7 @@ pub(crate) mod tests {
         let (salida, _) = limpiar_todo(&datos, profunda).unwrap();
         let esperado = jpeg(&[jfif, segmento(APP1, &con_firma(FIRMA_EXIF, &orient)), icc]);
         assert_eq!(salida, esperado);
-        assert_eq!(crate::limpieza::orientacion(&salida), 6);
+        assert_eq!(crate::orientacion(&salida), 6);
         assert!(!analizar(&salida).unwrap().necesita_limpieza(profunda));
     }
 

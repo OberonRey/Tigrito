@@ -1,0 +1,16 @@
+[package]
+name = "tigrito-web"
+version = "0.5.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Tigrito en el navegador (WebAssembly): las fotos se procesan en el dispositivo, sin subirse a ningún servidor"
+authors = ["Nicolas Matias Fuentes Hernandez"]
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tigrito-nucleo = { path = "../../nucleo" }
+wasm-bindgen = "0.2.130"
