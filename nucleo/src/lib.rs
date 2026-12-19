@@ -111,6 +111,14 @@ impl Privados {
     }
 }
 
+/// Una pista de IA que no es la marca oficial, por ejemplo
+/// `Software: Adobe Firefly` o una referencia a un C2PA que ya no está.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pista {
+    pub campo: String,
+    pub valor: String,
+}
+
 /// Datos descriptivos de la foto, para el panel de detalles.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Info {
@@ -139,6 +147,10 @@ pub struct Analisis {
     /// Otros metadatos que se pueden quitar con la limpieza profunda
     /// (por ejemplo "EXIF", "XMP", "IPTC").
     pub metadatos: Vec<&'static str>,
+    /// Otras pistas de IA en los metadatos (nombres de generadores, etc.).
+    /// No hacen que Instagram ponga la etiqueta, pero delatan la herramienta;
+    /// la limpieza profunda las quita.
+    pub pistas_ia: Vec<Pista>,
 }
 
 impl Analisis {
@@ -215,8 +227,17 @@ pub fn analizar(datos: &[u8]) -> Result<Analisis, Error> {
         serie = serie.or(s);
         autor = autor.or(a);
     }
+    let mut pistas_ia = p.exif.as_deref().map(exif::pistas).unwrap_or_default();
+    for x in &p.xmp {
+        for pista in xmp::pistas(x) {
+            if !pistas_ia.contains(&pista) {
+                pistas_ia.push(pista);
+            }
+        }
+    }
     Ok(Analisis {
         formato,
+        pistas_ia,
         bloques_c2pa: p.bloques_c2pa,
         xmp_ia: p.xmp.iter().any(|x| xmp::tiene_ia(x)),
         privados,

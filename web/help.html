@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why does Instagram show “AI info” on my photo? How to remove it · Tigrito</title>
+<meta name="description" content="Instagram shows “AI info” when a photo carries Content Credentials (C2PA) or an IPTC AI mark, which Lightroom and Photoshop add when you use generative tools. What it is, why it happens and how to remove it without losing quality.">
+<link rel="canonical" href="https://oberonrey.github.io/Tigrito/help.html">
+<link rel="alternate" hreflang="en" href="https://oberonrey.github.io/Tigrito/help.html">
+<link rel="alternate" hreflang="es" href="https://oberonrey.github.io/Tigrito/ayuda.html">
+<link rel="icon" href="icono-256.png">
+<meta property="og:title" content="Why does Instagram show “AI info” on my photo?">
+<meta property="og:description" content="What it is, why it happens and how to remove it without losing quality.">
+<meta property="og:image" content="https://oberonrey.github.io/Tigrito/captura.png">
+<link rel="stylesheet" href="estilo.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why does Instagram show “AI info” on my photo?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Because the file carries metadata saying AI was used: Content Credentials (C2PA) and the IPTC DigitalSourceType field. Lightroom and Photoshop add them on export when you use generative tools such as Generative Fill or Generative Remove, even if you only removed a wire or a spot." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does exporting without metadata prevent the label?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Not always. Content Credentials are stored in a separate block that, in many cases, is still written even if you choose “copyright only” in the export metadata settings." }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I remove “AI info” from a photo?",
+      "acceptedAnswer": { "@type": "Answer", "text": "By removing the Content Credentials (C2PA) and the IPTC mark from the file before uploading it. Tigrito does it for free, without recompressing the image, from a desktop app or right in your browser, without uploading the photo anywhere." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does removing the AI mark reduce photo quality?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Not if done right. Tigrito only deletes the metadata blocks and copies the image data byte for byte, without recompressing it." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can Instagram detect AI in other ways?",
+      "acceptedAnswer": { "@type": "Answer", "text": "It can. Images generated entirely with AI may carry an invisible watermark in the pixels (such as Google's SynthID), which isn't in the metadata and can't be removed this way. For real photos with small retouches, the label usually comes only from the metadata." }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<header>
+  <div class="columna">
+    <a class="marca" href="./"><img src="icono-256.png" alt="">Tigrito</a>
+    <nav>
+      <a class="ocultable" href="limpiar.html">Use in browser</a>
+      <a href="ayuda.html" hreflang="es">Español</a>
+    </nav>
+  </div>
+</header>
+
+<main class="columna" style="padding-top:56px;padding-bottom:24px">
+  <h1>Why does Instagram show “AI info” on my photo?</h1>
+  <p class="suave">If you edited the photo in Lightroom or Photoshop with a generative tool (even just to remove a wire or a spot), the exported file carries a mark saying AI was used. Instagram reads it and shows “AI info”. Here's what that mark is, why it appears and how to remove it without losing quality.</p>
+
+  <section>
+    <h2>What Instagram reads</h2>
+    <p>Two pieces of data travel inside the file, in the metadata (not in the image itself):</p>
+    <ul class="simple">
+      <li><strong>Content Credentials (C2PA):</strong> a signed manifest recording which tools were used. If one of them is generative AI, it says so.</li>
+      <li><strong>IPTC <code>DigitalSourceType</code>:</strong> a field with values such as <code>compositeWithTrainedAlgorithmicMedia</code> (“composite with generative AI”).</li>
+    </ul>
+    <p>Meta (Instagram, Facebook, Threads) relies on these standards to decide whether to show the label. Since 2024, for photos that were only <em>edited</em> with AI, “AI info” sits in the post's menu instead of being shown prominently, but it's still there.</p>
+  </section>
+
+  <section>
+    <h2>Which tools add it</h2>
+    <ul class="simple">
+      <li><strong>Photoshop:</strong> Generative Fill, Generative Expand and other Firefly features.</li>
+      <li><strong>Lightroom and Lightroom Classic:</strong> the Remove tool when it uses generative AI.</li>
+      <li>Some AI image generators and AI editing apps, on phones too.</li>
+    </ul>
+    <p>The editor may write the mark even when the change is tiny: a wire, a person in the background, a spot in the sky.</p>
+  </section>
+
+  <section>
+    <h2>Does exporting without metadata prevent it?</h2>
+    <p>Not always. Choosing “copyright only” in the export metadata settings removes most EXIF and XMP, but Content Credentials live in a separate block that, in many cases, is still written. That's why the label shows up even when you think you exported “clean”.</p>
+  </section>
+
+  <section>
+    <h2>How to remove it</h2>
+    <p><strong>Option 1: avoid generative AI.</strong> In Lightroom, the Remove tool has an option to not use generative AI. If the retouch works without it, no mark is added.</p>
+    <p><strong>Option 2: remove the mark from the file.</strong> I made <a href="./">Tigrito</a>, a free, open-source tool that deletes the Content Credentials and the IPTC mark without recompressing the image:</p>
+    <ol class="simple">
+      <li>Export the photo as usual.</li>
+      <li>Open it in <a href="limpiar.html">Tigrito in your browser</a> (nothing to install, works on phones) or in the <a href="./#descargar">app for Windows, Mac or Linux</a>.</li>
+      <li>Tigrito tells you if it has the mark and which tool left it. Click “Remove mark” and download the clean photo.</li>
+      <li>Upload it to Instagram.</li>
+    </ol>
+    <p class="pequeno">Your photos are never uploaded anywhere: they're processed on your device.</p>
+  </section>
+
+  <section>
+    <h2>Frequently asked questions</h2>
+    <p><strong>Does the photo lose quality?</strong><br>No. Only metadata blocks are deleted; the image data is copied as is, byte for byte.</p>
+    <p><strong>Can Instagram detect AI in other ways?</strong><br>It can. Images generated entirely with AI may carry an invisible watermark in the pixels (such as Google's SynthID), which isn't in the metadata and no tool like this can remove. For real photos with small retouches, the label usually comes only from the metadata.</p>
+    <p><strong>Is other data lost, like camera or date?</strong><br>No, unless you ask for it. Tigrito only removes the AI mark; optionally also GPS location, serial number and author, or all metadata.</p>
+    <p><strong>Is it OK to remove the mark?</strong><br>For real photos with a small retouch, the label gives the wrong idea about the photo. What isn't OK is using it to pass off AI-generated images as real photographs.</p>
+  </section>
+
+  <section>
+    <p><a class="boton principal" href="limpiar.html">Remove the mark now, in your browser</a></p>
+  </section>
+</main>
+
+<footer>
+  <div class="columna">
+    <span>© 2026 Nicolas Matias Fuentes Hernandez · <a href="https://github.com/OberonRey/Tigrito">GitHub</a></span>
+    <span><a href="./#privacidad">Privacy</a></span>
+  </div>
+</footer>
+</body>
+</html>

@@ -67,6 +67,8 @@ function detalle(a) {
   if (a.privados.autor) p.push(t("autor", "author"));
   if (p.length) partes.push(p.join(" · "));
   if (!partes.length && a.metadatos.length) partes.push(a.metadatos.join(" · "));
+  const pistas = a.pistas.filter((x) => x.campo !== "dcterms:provenance");
+  if (pistas.length) partes.push(pistas.map((x) => `${x.campo}: ${x.valor}`).join(" · "));
   return `${a.formato} · ${partes.join(" — ") || t("sin metadatos", "no metadata")}`;
 }
 
@@ -105,6 +107,11 @@ function render() {
     sub = t("Puedes subirlas tal cual.", "You can upload them as they are.");
   }
   if (errores) sub += t(` · ${fotos(errores)} no se pudieron leer.`, ` · ${fotos(errores)} couldn't be read.`);
+  const conPistas = lista.filter((f) => f.a && f.a.ok && f.a.pistas.some((x) => x.campo !== "dcterms:provenance")).length;
+  if (conPistas && nivel() < 2 && !limpias) {
+    sub += t(` ${fotos(conPistas)} ${conPistas === 1 ? "tiene" : "tienen"} además el nombre de un generador de IA en los metadatos; la limpieza profunda lo quita.`,
+             ` ${fotos(conPistas)} also ${conPistas === 1 ? "has" : "have"} an AI generator's name in the metadata; deep clean removes it.`);
+  }
   $("titular").textContent = titular;
   $("subtitulo").textContent = sub;
 
@@ -136,6 +143,9 @@ function render() {
     } else if (pendiente(f)) {
       estado.className = "estado marca";
       estado.textContent = f.a.marca ? t("marca de IA", "AI mark") : t("datos que quitar", "data to remove");
+    } else if (f.a && f.a.ok && f.a.pistas.some((x) => x.campo !== "dcterms:provenance")) {
+      estado.className = "estado marca";
+      estado.textContent = t("pistas de IA", "AI clues");
     } else {
       estado.className = "estado nada";
       estado.textContent = t("sin marca", "no mark");

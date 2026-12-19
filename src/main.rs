@@ -951,6 +951,25 @@ impl App {
                 if !a.tiene_marca() {
                     texto_linea(ui, p.suave, t.sin_marca_ia);
                 }
+                // Otras pistas: nombres de generadores en los metadatos.
+                let pistas: Vec<&limpieza::Pista> =
+                    a.pistas_ia.iter().filter(|x| x.campo != "dcterms:provenance").collect();
+                if !pistas.is_empty() && !limpiada {
+                    ui.add_space(6.0);
+                    texto_linea(ui, p.acento, t.pistas_titulo);
+                    for pista in &pistas {
+                        par(ui, p, &pista.campo, &pista.valor);
+                    }
+                    if self.nivel != Nivel::Todo {
+                        ui.label(RichText::new(t.pistas_nota).size(12.0).color(p.tenue));
+                    }
+                }
+                // Imagen generada entera con IA: puede tener una marca invisible en los píxeles.
+                let generada = matches!(a.info.tipo_ia.as_deref(), Some("trainedAlgorithmicMedia") | Some("algorithmicMedia"));
+                if generada || !pistas.is_empty() {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(t.marca_agua_nota).size(12.0).color(p.tenue));
+                }
 
                 // Historial de ediciones del C2PA ("abrir" no aporta nada).
                 let historial: Vec<&limpieza::Accion> =
@@ -1029,10 +1048,11 @@ enum Campo {
     Objetivo,
     Fecha,
     Otros,
+    Pistas,
 }
 
 impl Campo {
-    const TODOS: [Campo; 9] = [
+    const TODOS: [Campo; 10] = [
         Campo::C2pa,
         Campo::Xmp,
         Campo::Gps,
@@ -1042,6 +1062,7 @@ impl Campo {
         Campo::Objetivo,
         Campo::Fecha,
         Campo::Otros,
+        Campo::Pistas,
     ];
 
     fn presente(self, a: &Analisis) -> bool {
@@ -1055,6 +1076,7 @@ impl Campo {
             Campo::Objetivo => a.info.objetivo.is_some(),
             Campo::Fecha => a.info.fecha.is_some(),
             Campo::Otros => !a.metadatos.is_empty(),
+            Campo::Pistas => !a.pistas_ia.is_empty(),
         }
     }
 
@@ -1063,7 +1085,7 @@ impl Campo {
         match self {
             Campo::C2pa | Campo::Xmp => true,
             Campo::Gps | Campo::Serie | Campo::Autor => opciones.quita_privados(),
-            Campo::Camara | Campo::Objetivo | Campo::Fecha | Campo::Otros => opciones.profunda,
+            Campo::Camara | Campo::Objetivo | Campo::Fecha | Campo::Otros | Campo::Pistas => opciones.profunda,
         }
     }
 
@@ -1078,6 +1100,7 @@ impl Campo {
             Campo::Objetivo => t.objetivo,
             Campo::Fecha => t.fecha,
             Campo::Otros => t.otros_metadatos,
+            Campo::Pistas => t.campo_pistas,
         }
     }
 
@@ -1093,6 +1116,7 @@ impl Campo {
             Campo::Objetivo => o(&a.info.objetivo),
             Campo::Fecha => o(&a.info.fecha),
             Campo::Otros => a.metadatos.join(" · "),
+            Campo::Pistas => a.pistas_ia.iter().map(|x| format!("{}: {}", x.campo, x.valor)).collect::<Vec<_>>().join(" · "),
         }
     }
 }
@@ -1314,6 +1338,9 @@ fn fila(
                     a.metadatos.join(" · ")
                 };
                 (Some(p.acento), texto, p.acento, None)
+            }
+            Estado::Analizada(a) if a.pistas_ia.iter().any(|x| x.campo != "dcterms:provenance") => {
+                (None, t.estado_pistas.into(), p.acento, None)
             }
             Estado::Analizada(_) => (None, t.estado_sin_marca.into(), p.tenue, None),
             Estado::Limpiando => (Some(p.acento), t.estado_quitando.into(), p.suave, None),

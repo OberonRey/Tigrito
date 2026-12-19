@@ -65,7 +65,7 @@ pub fn analizar(datos: &[u8]) -> String {
             r#""ediciones":{},"herramientas":{},"firmante":{},"tipo":{},"#,
             r#""privados":{{"gps":{},"serie":{},"autor":{}}},"#,
             r#""valores":{{"gps":{},"serie":{},"autor":{},"camara":{},"objetivo":{},"fecha":{}}},"#,
-            r#""metadatos":{},"necesita":[{}]}}"#
+            r#""metadatos":{},"necesita":[{}],"pistas":[{}]}}"#
         ),
         texto(a.formato.nombre()),
         a.tiene_marca(),
@@ -86,6 +86,11 @@ pub fn analizar(datos: &[u8]) -> String {
         opcional(&i.fecha),
         lista(a.metadatos.iter().copied()),
         necesita.join(","),
+        a.pistas_ia
+            .iter()
+            .map(|x| format!(r#"{{"campo":{},"valor":{}}}"#, texto(&x.campo), texto(&x.valor)))
+            .collect::<Vec<_>>()
+            .join(","),
     )
 }
 

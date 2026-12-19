@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Por qué Instagram pone «Información de IA» en mi foto? Cómo quitarlo · Tigrito</title>
+<meta name="description" content="Instagram muestra «Información de IA» cuando la foto lleva Content Credentials (C2PA) o una marca IPTC de IA, que Lightroom y Photoshop agregan al usar herramientas generativas. Qué es, por qué pasa y cómo quitarlo sin perder calidad.">
+<link rel="canonical" href="https://oberonrey.github.io/Tigrito/ayuda.html">
+<link rel="alternate" hreflang="es" href="https://oberonrey.github.io/Tigrito/ayuda.html">
+<link rel="alternate" hreflang="en" href="https://oberonrey.github.io/Tigrito/help.html">
+<link rel="icon" href="icono-256.png">
+<meta property="og:title" content="¿Por qué Instagram pone «Información de IA» en mi foto?">
+<meta property="og:description" content="Qué es, por qué pasa y cómo quitarlo sin perder calidad.">
+<meta property="og:image" content="https://oberonrey.github.io/Tigrito/captura.png">
+<link rel="stylesheet" href="estilo.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "¿Por qué Instagram pone «Información de IA» en mi foto?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Porque el archivo lleva metadatos que dicen que se usó IA: las Content Credentials (C2PA) y el campo IPTC DigitalSourceType. Lightroom y Photoshop los agregan al exportar cuando usas herramientas generativas, como Relleno generativo o Eliminar con IA generativa, aunque solo hayas quitado un cable o una mancha." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿Exportar sin metadatos evita la etiqueta?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No siempre. Las Content Credentials se guardan en un bloque aparte que, en muchos casos, se sigue escribiendo aunque elijas «solo copyright» en los metadatos de exportación." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿Cómo quito «Información de IA» de una foto?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Quitando las Content Credentials (C2PA) y la marca IPTC del archivo antes de subirlo. Tigrito lo hace gratis, sin recomprimir la imagen, desde una app de escritorio o directamente en el navegador, sin subir la foto a ningún servidor." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿Quitar la marca de IA baja la calidad de la foto?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No, si se hace bien. Tigrito solo borra los bloques de metadatos y copia los datos de la imagen byte a byte, sin volver a comprimirla." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿Instagram puede detectar la IA de otra forma?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Puede. Las imágenes generadas por completo con IA pueden llevar una marca de agua invisible en los píxeles (como SynthID de Google), que no está en los metadatos y no se puede quitar así. En fotos reales con retoques pequeños, la etiqueta suele venir solo de los metadatos." }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<header>
+  <div class="columna">
+    <a class="marca" href="./"><img src="icono-256.png" alt="">Tigrito</a>
+    <nav>
+      <a class="ocultable" href="limpiar.html">Usar en el navegador</a>
+      <a href="help.html" hreflang="en">English</a>
+    </nav>
+  </div>
+</header>
+
+<main class="columna" style="padding-top:56px;padding-bottom:24px">
+  <h1>¿Por qué Instagram pone «Información de IA» en mi foto?</h1>
+  <p class="suave">Si editaste la foto en Lightroom o Photoshop con alguna herramienta generativa (aunque solo fuera para borrar un cable o una mancha), el archivo exportado lleva una marca que dice que se usó IA. Instagram la lee y muestra «Información de IA». Aquí explico qué es esa marca, por qué aparece y cómo quitarla sin perder calidad.</p>
+
+  <section>
+    <h2>Qué marca lee Instagram</h2>
+    <p>Son dos datos que viajan dentro del archivo, en los metadatos (no en la imagen):</p>
+    <ul class="simple">
+      <li><strong>Content Credentials (C2PA):</strong> un manifiesto firmado que registra qué herramientas se usaron. Si alguna es de IA generativa, lo dice.</li>
+      <li><strong>IPTC <code>DigitalSourceType</code>:</strong> un campo con valores como <code>compositeWithTrainedAlgorithmicMedia</code> («composición con IA generativa»).</li>
+    </ul>
+    <p>Meta (Instagram, Facebook, Threads) usa estos estándares para decidir si muestra la etiqueta. Desde 2024, en las fotos solo <em>retocadas</em> con IA, «Información de IA» aparece en el menú de la publicación y no a la vista, pero sigue ahí.</p>
+  </section>
+
+  <section>
+    <h2>Qué herramientas la agregan</h2>
+    <ul class="simple">
+      <li><strong>Photoshop:</strong> Relleno generativo, Expansión generativa y otras funciones de Firefly.</li>
+      <li><strong>Lightroom y Lightroom Classic:</strong> la herramienta Eliminar cuando usa IA generativa.</li>
+      <li>Algunos generadores de imágenes y apps de edición con IA, también en teléfonos.</li>
+    </ul>
+    <p>El editor puede escribir la marca aunque la parte modificada sea mínima: un cable, una persona al fondo, una mancha en el cielo.</p>
+  </section>
+
+  <section>
+    <h2>¿Exportar sin metadatos lo evita?</h2>
+    <p>No siempre. Elegir «solo copyright» en los metadatos de exportación quita buena parte del EXIF y el XMP, pero las Content Credentials van en un bloque aparte que, en muchos casos, se sigue escribiendo. Por eso la etiqueta aparece aunque creas haber exportado «limpio».</p>
+  </section>
+
+  <section>
+    <h2>Cómo quitarla</h2>
+    <p><strong>Opción 1: evitar la IA generativa.</strong> En Lightroom, la herramienta Eliminar tiene una opción para no usar IA generativa. Si el retoque se puede hacer sin ella, no se agrega la marca.</p>
+    <p><strong>Opción 2: quitar la marca del archivo.</strong> Hice <a href="./">Tigrito</a>, una herramienta gratuita y de código abierto que borra las Content Credentials y la marca IPTC sin recomprimir la imagen:</p>
+    <ol class="simple">
+      <li>Exporta la foto como siempre.</li>
+      <li>Ábrela en <a href="limpiar.html">Tigrito en el navegador</a> (sin instalar nada, también en el celular) o en la <a href="./#descargar">app para Windows, Mac o Linux</a>.</li>
+      <li>Tigrito te dice si tiene la marca y qué herramienta la dejó. Pulsa «Quitar marca» y descarga la foto limpia.</li>
+      <li>Súbela a Instagram.</li>
+    </ol>
+    <p class="pequeno">Tus fotos no se suben a ningún servidor: se procesan en tu dispositivo.</p>
+  </section>
+
+  <section>
+    <h2>Preguntas frecuentes</h2>
+    <p><strong>¿Pierde calidad la foto?</strong><br>No. Solo se borran bloques de metadatos; los datos de la imagen se copian tal cual, byte a byte.</p>
+    <p><strong>¿Instagram puede detectar la IA de otra forma?</strong><br>Puede. Las imágenes generadas por completo con IA pueden llevar una marca de agua invisible en los píxeles (como SynthID de Google), que no está en los metadatos y que ninguna herramienta como esta puede quitar. En fotos reales con retoques pequeños, la etiqueta suele venir solo de los metadatos.</p>
+    <p><strong>¿Se pierden otros datos, como la cámara o la fecha?</strong><br>No, salvo que lo pidas. Tigrito quita solo la marca de IA; opcionalmente también la ubicación GPS, el número de serie y el autor, o todos los metadatos.</p>
+    <p><strong>¿Es correcto quitar la marca?</strong><br>Para fotos reales con un retoque pequeño, la etiqueta da una idea equivocada de la foto. Lo que no corresponde es usarlo para hacer pasar imágenes generadas por IA como fotografías reales.</p>
+  </section>
+
+  <section>
+    <p><a class="boton principal" href="limpiar.html">Quitar la marca ahora, en el navegador</a></p>
+  </section>
+</main>
+
+<footer>
+  <div class="columna">
+    <span>© 2026 Nicolas Matias Fuentes Hernandez · <a href="https://github.com/OberonRey/Tigrito">GitHub</a></span>
+    <span><a href="./#privacidad">Privacidad</a></span>
+  </div>
+</footer>
+</body>
+</html>

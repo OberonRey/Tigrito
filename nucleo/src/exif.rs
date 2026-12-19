@@ -4,7 +4,7 @@
 //! datos: se quitan las entradas de la tabla (IFD) y se ponen a cero sus valores.
 //! Así ningún desplazamiento del archivo cambia.
 
-use super::Privados;
+use super::{Pista, Privados, xmp::RE_GENERADOR};
 
 const GPS_IFD: u16 = 0x8825;
 const EXIF_IFD: u16 = 0x8769;
@@ -97,7 +97,7 @@ impl<'a> Tiff<'a> {
     fn texto(&self, ifd: usize, tag: u16) -> Option<String> {
         let e = self.entradas(ifd)?.into_iter().find(|e| e.tag == tag)?;
         let bytes = &self.d[self.valor(&e)?];
-        let texto = if e.tag == XP_AUTHOR {
+        let texto = if (0x9C9B..=0x9C9F).contains(&e.tag) {
             // XPAuthor está en UTF-16LE.
             let u: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
             String::from_utf16_lossy(&u)
@@ -171,6 +171,29 @@ pub fn descripcion(tiff: &[u8]) -> Descripcion {
         .find_map(|&tag| t.texto(ifd0, tag))
         .or_else(|| exif.and_then(|e| t.texto(e, DUENO)));
     Descripcion { camara, objetivo, fecha, gps, serie, autor }
+}
+
+/// Nombres de generadores de IA en los campos de texto del EXIF.
+pub fn pistas(tiff: &[u8]) -> Vec<Pista> {
+    const CAMPOS_IFD0: [(u16, &str); 4] =
+        [(0x0131, "Software"), (0x010E, "ImageDescription"), (0x9C9C, "XPComment"), (0x9C9F, "XPSubject")];
+    const COMENTARIO: u16 = 0x9286;
+    let Some(t) = Tiff::new(tiff) else { return Vec::new() };
+    let Some(ifd0) = t.ifd0() else { return Vec::new() };
+    let mut textos: Vec<(&str, String)> =
+        CAMPOS_IFD0.iter().filter_map(|&(tag, nombre)| t.texto(ifd0, tag).map(|v| (nombre, v))).collect();
+    if let Some(exif) = t.sub_ifd(ifd0, EXIF_IFD)
+        && let Some(v) = t.texto(exif, COMENTARIO)
+    {
+        // UserComment empieza con 8 bytes que indican el juego de caracteres.
+        let v = v.get(8..).unwrap_or("").trim_matches(|c: char| c == '\0' || c.is_whitespace());
+        textos.push(("UserComment", v.to_string()));
+    }
+    textos
+        .into_iter()
+        .filter(|(_, v)| RE_GENERADOR.is_match(v.as_bytes()))
+        .map(|(campo, valor)| Pista { campo: campo.into(), valor })
+        .collect()
 }
 
 /// Orientación EXIF (1 = normal, 3 = 180°, 6 = 90° horario, 8 = 90° antihorario).
