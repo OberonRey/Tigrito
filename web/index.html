@@ -159,7 +159,9 @@
         <span lang="en">If you remove a wire or a spot with Lightroom or Photoshop's generative tools, Instagram may label your real photo as “AI info”. Tigrito removes that mark from the metadata without touching a single pixel.</span>
       </p>
       <div class="botones">
-        <a class="boton principal" href="#descargar"><span lang="es">Descargar gratis</span><span lang="en">Download for free</span></a>
+        <a class="boton principal" id="descarga-principal" href="#descargar">
+          <span lang="es">Descargar gratis</span><span lang="en">Download for free</span>
+        </a>
         <a class="boton secundario" href="https://github.com/OberonRey/Tigrito"><span lang="es">Ver el código</span><span lang="en">View source</span></a>
       </div>
       <p class="nota">
@@ -229,24 +231,27 @@
     <div class="contenedor">
       <h2><span lang="es">Descargar</span><span lang="en">Download</span></h2>
       <p class="intro">
-        <span lang="es">Sin instalación. La última versión siempre está en GitHub.</span>
-        <span lang="en">No installation needed. The latest version is always on GitHub.</span>
+        <span lang="es">Siempre la última versión, directo desde GitHub. <a href="https://github.com/OberonRey/Tigrito/releases">Ver todas las versiones</a>.</span>
+        <span lang="en">Always the latest version, straight from GitHub. <a href="https://github.com/OberonRey/Tigrito/releases">See all versions</a>.</span>
       </p>
       <div class="descargas">
         <div class="descarga">
           <h3>Windows</h3>
-          <p><span lang="es">Un solo .exe. Si aparece «Windows protegió su PC», pulsa Más información → Ejecutar de todas formas.</span><span lang="en">A single .exe. If “Windows protected your PC” appears, click More info → Run anyway.</span></p>
-          <a class="boton principal" href="https://github.com/OberonRey/Tigrito/releases/latest"><span lang="es">Descargar para Windows</span><span lang="en">Download for Windows</span></a>
+          <p><span lang="es">El instalador agrega Tigrito al menú Inicio y, si quieres, «Limpiar con Tigrito» al clic derecho. La versión portable es un solo .exe, sin instalar. Si aparece «Windows protegió su PC», pulsa Más información → Ejecutar de todas formas.</span><span lang="en">The installer adds Tigrito to the Start menu and, if you want, “Clean with Tigrito” to the right-click menu. The portable version is a single .exe, no install needed. If “Windows protected your PC” appears, click More info → Run anyway.</span></p>
+          <div class="botones">
+            <a class="boton principal" href="https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-windows-setup.exe"><span lang="es">Instalador</span><span lang="en">Installer</span></a>
+            <a class="boton secundario" href="https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-windows-portable.exe"><span lang="es">Portable</span><span lang="en">Portable</span></a>
+          </div>
         </div>
         <div class="descarga">
           <h3>macOS</h3>
-          <p><span lang="es">Apple Silicon e Intel. La primera vez, clic derecho → Abrir.</span><span lang="en">Apple Silicon and Intel. The first time, right-click → Open.</span></p>
-          <a class="boton secundario" href="https://github.com/OberonRey/Tigrito/releases/latest"><span lang="es">Descargar para Mac</span><span lang="en">Download for Mac</span></a>
+          <p><span lang="es">Apple Silicon e Intel. Descomprime, mueve Tigrito a Aplicaciones y la primera vez haz clic derecho → Abrir.</span><span lang="en">Apple Silicon and Intel. Unzip, move Tigrito to Applications and the first time right-click → Open.</span></p>
+          <a class="boton secundario" href="https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-macos.zip"><span lang="es">Descargar para Mac</span><span lang="en">Download for Mac</span></a>
         </div>
         <div class="descarga">
           <h3>Linux</h3>
           <p><span lang="es">Descomprime el .tar.gz y ejecuta ./tigrito.</span><span lang="en">Extract the .tar.gz and run ./tigrito.</span></p>
-          <a class="boton secundario" href="https://github.com/OberonRey/Tigrito/releases/latest"><span lang="es">Descargar para Linux</span><span lang="en">Download for Linux</span></a>
+          <a class="boton secundario" href="https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-linux-x64.tar.gz"><span lang="es">Descargar para Linux</span><span lang="en">Download for Linux</span></a>
         </div>
       </div>
     </div>
@@ -297,6 +302,20 @@
     ponerIdioma(b.dataset.idioma);
   }));
   ponerIdioma(inicial);
+
+  // El botón principal descarga directamente la versión para tu sistema.
+  const base = "https://github.com/OberonRey/Tigrito/releases/latest/download/";
+  const ua = navigator.userAgent;
+  const sistema = /Windows/i.test(ua) ? ["tigrito-windows-setup.exe", "Descargar para Windows", "Download for Windows"]
+    : /Mac OS X|Macintosh/i.test(ua) && !/iPhone|iPad/i.test(ua) ? ["tigrito-macos.zip", "Descargar para Mac", "Download for Mac"]
+    : /Linux/i.test(ua) && !/Android/i.test(ua) ? ["tigrito-linux-x64.tar.gz", "Descargar para Linux", "Download for Linux"]
+    : null;
+  if (sistema) {
+    const boton = document.getElementById("descarga-principal");
+    boton.href = base + sistema[0];
+    boton.querySelector('[lang="es"]').textContent = sistema[1];
+    boton.querySelector('[lang="en"]').textContent = sistema[2];
+  }
 </script>
 </body>
 </html>

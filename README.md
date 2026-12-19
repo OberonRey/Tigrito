@@ -53,6 +53,17 @@ Tigrito removes both. **The image itself is untouched:** the pixel data is copie
 
 Only photos that had something to remove are saved. Adding a folder does not include its subfolders.
 
+### Downloads
+
+| System | File |
+|---|---|
+| Windows (installer) | [`tigrito-windows-setup.exe`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-windows-setup.exe) |
+| Windows (portable) | [`tigrito-windows-portable.exe`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-windows-portable.exe) |
+| macOS (Apple Silicon and Intel) | [`tigrito-macos.zip`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-macos.zip) |
+| Linux | [`tigrito-linux-x64.tar.gz`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-linux-x64.tar.gz) |
+
+The installer installs for your user only (no administrator rights needed), adds Tigrito to the Start menu and can add **Clean with Tigrito** to the right-click menu of photos and folders. Uninstall it from Windows Settings → Apps.
+
 ### Opening it for the first time
 
 - **Windows** may show "Windows protected your PC" because the app is not code-signed. Click **More info → Run anyway**.

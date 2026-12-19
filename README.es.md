@@ -53,6 +53,17 @@ Tigrito quita esas dos marcas. **No toca la imagen:** los datos de los píxeles 
 
 Solo se guardan las fotos que tenían algo que quitar. Al agregar una carpeta no se revisan sus subcarpetas.
 
+### Descargas
+
+| Sistema | Archivo |
+|---|---|
+| Windows (instalador) | [`tigrito-windows-setup.exe`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-windows-setup.exe) |
+| Windows (portable) | [`tigrito-windows-portable.exe`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-windows-portable.exe) |
+| macOS (Apple Silicon e Intel) | [`tigrito-macos.zip`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-macos.zip) |
+| Linux | [`tigrito-linux-x64.tar.gz`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-linux-x64.tar.gz) |
+
+El instalador se instala solo para tu usuario (no pide permisos de administrador), agrega Tigrito al menú Inicio y puede agregar **Limpiar con Tigrito** al clic derecho de fotos y carpetas. Se desinstala desde Configuración de Windows → Aplicaciones.
+
 ### La primera vez que lo abres
 
 - **Windows** puede mostrar "Windows protegió su PC" porque la app no está firmada. Pulsa **Más información → Ejecutar de todas formas**.
