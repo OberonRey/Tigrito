@@ -111,7 +111,7 @@ fn xmp_extendido(datos: &[u8], segmentos: &[Segmento]) -> Vec<u8> {
 }
 
 pub fn partes(datos: &[u8]) -> Result<Partes, Error> {
-    let (segmentos, _) = leer_segmentos(datos)?;
+    let (segmentos, pos_sos) = leer_segmentos(datos)?;
     let instancias = instancias_c2pa(datos, &segmentos);
     let mut p = Partes::default();
     for s in &segmentos {
@@ -119,7 +119,12 @@ pub fn partes(datos: &[u8]) -> Result<Partes, Error> {
         if es_c2pa(datos, s, &instancias) {
             p.bloques_c2pa += 1;
             p.c2pa.extend_from_slice(c);
-        } else if s.marcador == APP1 {
+            continue;
+        }
+        if let Some(tipo) = tipo_metadato(s.marcador, c) {
+            p.anotar(tipo);
+        }
+        if s.marcador == APP1 {
             if let Some(xml) = c.strip_prefix(FIRMA_XMP) {
                 p.xmp.push(xml.to_vec());
             } else if let Some(tiff) = c.strip_prefix(FIRMA_EXIF)
@@ -133,7 +138,107 @@ pub fn partes(datos: &[u8]) -> Result<Partes, Error> {
     if !ext.is_empty() {
         p.xmp.push(ext);
     }
+    // Imágenes extra después del final (MPF: mapas de ganancia HDR, profundidad…).
+    if fin_imagen(datos, pos_sos)? < datos.len() {
+        p.anotar("MPF");
+    }
     Ok(p)
+}
+
+/// Qué tipo de metadato es un segmento, o `None` si es parte de la imagen
+/// (tablas, perfil de color ICC, JFIF, Adobe) o un EXIF que solo guarda la orientación.
+fn tipo_metadato(marcador: u8, c: &[u8]) -> Option<&'static str> {
+    match marcador {
+        0xE0 if c.starts_with(b"JFIF\0") || c.starts_with(b"JFXX\0") => None,
+        APP1 if c.starts_with(FIRMA_XMP) || c.starts_with(FIRMA_XMP_EXT) => Some("XMP"),
+        APP1 if c.starts_with(FIRMA_EXIF) => (!exif::solo_orientacion(&c[FIRMA_EXIF.len()..])).then_some("EXIF"),
+        0xE2 if c.starts_with(b"ICC_PROFILE\0") => None,
+        0xE2 if c.starts_with(b"MPF\0") => Some("MPF"),
+        APP11 => Some("JUMBF"),
+        0xED => Some("IPTC"),
+        0xEE if c.starts_with(b"Adobe") => None,
+        0xE0..=0xEF => Some("APPn"),
+        0xFE => Some("COM"),
+        _ => None,
+    }
+}
+
+/// Posición justo después del marcador EOI (fin de la imagen principal).
+/// Recorre los datos comprimidos y los segmentos entre escaneos (JPEG progresivo).
+fn fin_imagen(datos: &[u8], pos_sos: usize) -> Result<usize, Error> {
+    let mut i = pos_sos;
+    loop {
+        // Aquí hay un marcador con longitud (SOS, DHT, DQT…): se salta su cabecera.
+        let largo = datos
+            .get(i + 2..i + 4)
+            .map(|b| u16::from_be_bytes([b[0], b[1]]) as usize)
+            .ok_or(Error::Danado("fin de archivo inesperado"))?;
+        let es_sos = datos[i + 1] == SOS;
+        i += 2 + largo;
+        if !es_sos {
+            // Tras un segmento que no es SOS viene otro marcador directamente.
+            while i + 1 < datos.len() && datos[i] == 0xFF && datos[i + 1] == 0xFF {
+                i += 1;
+            }
+            match datos.get(i + 1) {
+                Some(0xD9) => return Ok(i + 2),
+                Some(_) if datos[i] == 0xFF => continue,
+                _ => return Err(Error::Danado("marcador esperado")),
+            }
+        }
+        // Datos comprimidos: hasta un 0xFF que no sea relleno (00) ni RSTn.
+        loop {
+            let Some(p) = datos.get(i..).and_then(|r| r.iter().position(|&b| b == 0xFF)) else {
+                return Ok(datos.len()); // sin EOI: se toma hasta el final
+            };
+            i += p;
+            match datos.get(i + 1) {
+                Some(0x00) | Some(0xD0..=0xD7) | Some(0xFF) => i += 1,
+                Some(0xD9) => return Ok(i + 2),
+                Some(_) => break,
+                None => return Ok(datos.len()),
+            }
+        }
+    }
+}
+
+/// Limpieza profunda: solo quedan las tablas de la imagen, el perfil de
+/// color ICC, JFIF/Adobe y, si hace falta, un EXIF mínimo con la orientación.
+pub fn limpiar_todo(datos: &[u8]) -> Result<Vec<u8>, Error> {
+    let (segmentos, pos_sos) = leer_segmentos(datos)?;
+    let fin = fin_imagen(datos, pos_sos)?;
+    let orientacion = partes(datos)?.exif.map(|t| exif::orientacion(&t)).unwrap_or(1);
+
+    let mut salida = Vec::with_capacity(fin);
+    salida.extend_from_slice(&datos[..2]);
+    let mut exif_puesto = orientacion == 1;
+    for s in &segmentos {
+        let c = s.contenido(datos);
+        let es_jfif = s.marcador == 0xE0 && tipo_metadato(s.marcador, c).is_none();
+        if !exif_puesto && !es_jfif {
+            escribir_app1(&mut salida, FIRMA_EXIF, &exif::tiff_solo_orientacion(orientacion))?;
+            exif_puesto = true;
+        }
+        if tipo_metadato(s.marcador, c).is_some() || s.marcador == APP1 {
+            continue;
+        }
+        salida.extend_from_slice(&datos[s.inicio..s.fin]);
+        if es_jfif && !exif_puesto {
+            escribir_app1(&mut salida, FIRMA_EXIF, &exif::tiff_solo_orientacion(orientacion))?;
+            exif_puesto = true;
+        }
+    }
+    if !exif_puesto {
+        escribir_app1(&mut salida, FIRMA_EXIF, &exif::tiff_solo_orientacion(orientacion))?;
+    }
+    let nuevo_sos = salida.len();
+    salida.extend_from_slice(&datos[pos_sos..fin]);
+
+    let (_, sos_salida) = leer_segmentos(&salida)?;
+    if sos_salida != nuevo_sos || salida[nuevo_sos..] != datos[pos_sos..fin] {
+        return Err(Error::Verificacion);
+    }
+    Ok(salida)
 }
 
 fn escribir_app1(salida: &mut Vec<u8>, firma: &[u8], cuerpo: &[u8]) -> Result<(), Error> {
@@ -149,7 +254,7 @@ fn escribir_app1(salida: &mut Vec<u8>, firma: &[u8], cuerpo: &[u8]) -> Result<()
 pub fn limpiar(datos: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
     let (segmentos, pos_sos) = leer_segmentos(datos)?;
     let instancias = instancias_c2pa(datos, &segmentos);
-    let privacidad = opciones.privacidad;
+    let privacidad = opciones.quita_privados();
 
     // El XMP extendido lleva un hash del conjunto: si hay que tocarlo, se quita entero.
     let ext = xmp_extendido(datos, &segmentos);
@@ -234,7 +339,7 @@ pub(crate) mod tests {
         v
     }
 
-    const SIN_PRIVACIDAD: Opciones = Opciones { privacidad: false };
+    const SIN_PRIVACIDAD: Opciones = Opciones { privacidad: false, profunda: false };
 
     #[test]
     fn foto_limpia_no_cambia() {
@@ -277,6 +382,46 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn limpieza_profunda() {
+        // EXIF con orientación 6 (vertical) y datos, XMP, IPTC, comentario, ICC, JFIF.
+        let mut tiff = exif::tests::tiff_de_prueba();
+        // Añade la orientación como 6.ª entrada de IFD0 no es trivial: se usa un EXIF aparte.
+        let orient = exif::tiff_solo_orientacion(6);
+        let jfif = segmento(0xE0, b"JFIF\0\x01\x02\0\0\x01\0\x01\0\0");
+        let icc = segmento(0xE2, b"ICC_PROFILE\0\x01\x01perfil");
+        let datos = jpeg(&[
+            jfif.clone(),
+            segmento(APP1, &con_firma(FIRMA_EXIF, &orient)),
+            segmento(APP1, &con_firma(FIRMA_XMP, b"<x:xmpmeta>hola</x:xmpmeta>")),
+            icc.clone(),
+            segmento(0xED, b"Photoshop 3.0\0IPTC"),
+            segmento(0xFE, b"un comentario"),
+        ]);
+        tiff.truncate(tiff.len());
+        let a = analizar(&datos).unwrap();
+        assert_eq!(a.metadatos, vec!["XMP", "IPTC", "COM"]);
+        let profunda = Opciones { privacidad: false, profunda: true };
+        assert!(a.necesita_limpieza(profunda));
+        let (salida, _) = limpiar_todo(&datos, profunda).unwrap();
+        let esperado = jpeg(&[jfif, segmento(APP1, &con_firma(FIRMA_EXIF, &orient)), icc]);
+        assert_eq!(salida, esperado);
+        assert_eq!(crate::limpieza::orientacion(&salida), 6);
+        assert!(!analizar(&salida).unwrap().necesita_limpieza(profunda));
+    }
+
+    #[test]
+    fn profunda_quita_imagenes_extra_tras_el_final() {
+        let mut datos = jpeg(&[segmento(APP1, &con_firma(FIRMA_EXIF, &exif::tests::tiff_de_prueba()))]);
+        let largo = datos.len();
+        datos.extend_from_slice(b"\xFF\xD8 mapa de ganancia HDR \xFF\xD9");
+        let a = analizar(&datos).unwrap();
+        assert!(a.metadatos.contains(&"MPF") && a.metadatos.contains(&"EXIF"));
+        let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: false, profunda: true }).unwrap();
+        assert_eq!(salida, jpeg(&[]));
+        assert_eq!(salida.len(), largo - (exif::tests::tiff_de_prueba().len() + 4 + FIRMA_EXIF.len()));
+    }
+
+    #[test]
     fn privacidad_en_exif() {
         let tiff = exif::tests::tiff_de_prueba();
         let datos = jpeg(&[segmento(APP1, &con_firma(FIRMA_EXIF, &tiff))]);
@@ -285,7 +430,7 @@ pub(crate) mod tests {
         // Sin la opción, no hay nada que hacer.
         let (igual, _) = limpiar_todo(&datos, SIN_PRIVACIDAD).unwrap();
         assert_eq!(igual, datos);
-        let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: true }).unwrap();
+        let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: true, profunda: false }).unwrap();
         assert_eq!(salida.len(), datos.len());
         assert!(!analizar(&salida).unwrap().privados.alguno());
     }

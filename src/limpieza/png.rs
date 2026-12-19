@@ -67,9 +67,32 @@ fn escribir(salida: &mut Vec<u8>, tipo: &[u8; 4], datos: &[u8]) -> Result<(), Er
     Ok(())
 }
 
+/// Bloques que forman la imagen (o cómo se ve): se conservan en la limpieza profunda.
+const DE_IMAGEN: &[&[u8; 4]] = &[
+    b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sRGB", b"iCCP", b"sBIT", b"bKGD",
+    b"cICP", b"mDCv", b"cLLi", b"pHYs", b"acTL", b"fcTL", b"fdAT", b"hIST", b"sPLT",
+];
+
+fn tipo_metadato(b: &Bloque) -> Option<&'static str> {
+    if DE_IMAGEN.contains(&&b.tipo) || &b.tipo == b"caBX" {
+        return None;
+    }
+    Some(match &b.tipo {
+        b"eXIf" if exif::solo_orientacion(b.datos) => return None,
+        b"eXIf" => "EXIF",
+        b"iTXt" if b.datos.starts_with(CLAVE_XMP) => "XMP",
+        b"tEXt" | b"zTXt" | b"iTXt" => "tEXt",
+        b"tIME" => "tIME",
+        _ => "otros",
+    })
+}
+
 pub fn partes(d: &[u8]) -> Result<Partes, Error> {
     let mut p = Partes::default();
     for b in leer_bloques(d)? {
+        if let Some(tipo) = tipo_metadato(&b) {
+            p.anotar(tipo);
+        }
         match &b.tipo {
             b"caBX" => {
                 p.bloques_c2pa += 1;
@@ -94,11 +117,11 @@ pub fn limpiar(d: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
             b"caBX" => continue,
             b"iTXt" => {
                 if let Some(xml) = xmp_de_itxt(b.datos) {
-                    escribir(&mut salida, b"iTXt", &itxt_xmp(&xmp::limpiar(&xml, opciones.privacidad)))?;
+                    escribir(&mut salida, b"iTXt", &itxt_xmp(&xmp::limpiar(&xml, opciones.quita_privados())))?;
                     continue;
                 }
             }
-            b"eXIf" if opciones.privacidad => {
+            b"eXIf" if opciones.quita_privados() => {
                 let mut tiff = b.datos.to_vec();
                 exif::limpiar_privados(&mut tiff);
                 escribir(&mut salida, b"eXIf", &tiff)?;
@@ -114,10 +137,27 @@ pub fn limpiar(d: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
     let intactos_despues: Vec<_> = despues
         .iter()
         .filter(|b| !(&b.tipo == b"iTXt" && b.datos.starts_with(CLAVE_XMP)))
-        .filter(|b| !(&b.tipo == b"eXIf" && opciones.privacidad))
+        .filter(|b| !(&b.tipo == b"eXIf" && opciones.quita_privados()))
         .map(|b| (b.tipo, b.datos))
         .collect();
     if intactos_antes != intactos_despues {
+        return Err(Error::Verificacion);
+    }
+    Ok(salida)
+}
+
+/// Limpieza profunda: solo quedan los bloques de la imagen.
+pub fn limpiar_todo(d: &[u8]) -> Result<Vec<u8>, Error> {
+    let bloques = leer_bloques(d)?;
+    let mut salida = Vec::with_capacity(d.len());
+    salida.extend_from_slice(FIRMA);
+    let mut antes = Vec::new();
+    for b in bloques.iter().filter(|b| DE_IMAGEN.contains(&&b.tipo)) {
+        antes.push((b.tipo, b.datos));
+        escribir(&mut salida, &b.tipo, b.datos)?;
+    }
+    let despues: Vec<_> = leer_bloques(&salida)?.iter().map(|b| (b.tipo, b.datos)).collect();
+    if antes != despues {
         return Err(Error::Verificacion);
     }
     Ok(salida)
@@ -183,13 +223,32 @@ mod tests {
         assert!(a.privados.gps && a.privados.serie);
         assert_eq!(a.info.c2pa.herramientas, vec!["Generate Fill".to_string()]);
 
-        let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: true }).unwrap();
+        let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: true, profunda: false }).unwrap();
         let b = analizar(&salida).unwrap();
         assert!(!b.tiene_marca() && !b.privados.alguno());
         // Las partes de la imagen siguen ahí, iguales.
         let bloques = leer_bloques(&salida).unwrap();
         assert!(bloques.iter().any(|x| &x.tipo == b"IDAT" && x.datos == [1, 2, 3, 4, 5]));
         assert!(bloques.iter().all(|x| &x.tipo != b"caBX"));
+    }
+
+    #[test]
+    fn limpieza_profunda() {
+        let datos = png(&[
+            (b"IHDR", vec![0; 13]),
+            (b"iCCP", b"perfil".to_vec()),
+            (b"tEXt", b"Author\0Nicolas".to_vec()),
+            (b"tIME", vec![7; 7]),
+            (b"IDAT", vec![1, 2, 3]),
+            (b"IEND", vec![]),
+        ]);
+        let a = analizar(&datos).unwrap();
+        assert_eq!(a.metadatos, vec!["tEXt", "tIME"]);
+        let profunda = Opciones { privacidad: false, profunda: true };
+        let (salida, _) = limpiar_todo(&datos, profunda).unwrap();
+        let esperado =
+            png(&[(b"IHDR", vec![0; 13]), (b"iCCP", b"perfil".to_vec()), (b"IDAT", vec![1, 2, 3]), (b"IEND", vec![])]);
+        assert_eq!(salida, esperado);
     }
 
     #[test]

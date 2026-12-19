@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tigrito · Quita la marca de IA de tus fotos</title>
+<meta name="description" content="Tigrito quita de tus fotos las Content Credentials (C2PA) y la marca de IA que hacen que Instagram muestre «Información de IA». Gratis y de código abierto, para Windows, macOS y Linux.">
+<link rel="icon" href="icono-256.png">
+<meta property="og:title" content="Tigrito">
+<meta property="og:description" content="Quita la marca de IA de tus fotos sin perder calidad.">
+<meta property="og:image" content="https://oberonrey.github.io/Tigrito/captura.png">
+<style>
+  @font-face {
+    font-family: "Manrope";
+    src: url("Manrope-Variable.ttf") format("truetype");
+    font-weight: 200 800;
+    font-display: swap;
+  }
+  :root {
+    --fondo: #fafaf9;
+    --superficie: #f0efed;
+    --linea: #dedcd9;
+    --texto: #1c1917;
+    --suave: #5c5652;
+    --tenue: #807a75;
+    --acento: #ea620a;
+    --acento-texto: #ffffff;
+    --tinta: #1f2c46;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #111113;
+      --superficie: #1d1d21;
+      --linea: #34343a;
+      --texto: #ededf0;
+      --suave: #acacb4;
+      --tenue: #84848c;
+      --acento: #f97316;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--fondo);
+    color: var(--texto);
+    font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-weight: 500;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--acento); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .contenedor { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  /* Cabecera */
+  header { padding: 20px 0; }
+  header .contenedor { display: flex; align-items: center; gap: 12px; }
+  .marca { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 18px; color: var(--texto); }
+  .marca img { width: 32px; height: 32px; }
+  .marca:hover { text-decoration: none; }
+  nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: 14px; }
+  nav a { color: var(--suave); }
+  nav a:hover { color: var(--texto); text-decoration: none; }
+  .idiomas { display: flex; border: 1px solid var(--linea); border-radius: 8px; overflow: hidden; }
+  .idiomas button {
+    font: inherit; font-size: 13px; font-weight: 650; padding: 4px 10px;
+    border: 0; background: transparent; color: var(--tenue); cursor: pointer;
+  }
+  .idiomas button[aria-pressed="true"] { background: var(--superficie); color: var(--texto); }
+
+  /* Portada */
+  .portada { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; padding: 56px 0 40px; }
+  .portada h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.1; font-weight: 750; margin: 0 0 18px; letter-spacing: -0.02em; }
+  .portada p.lead { font-size: 18px; color: var(--suave); margin: 0 0 28px; max-width: 34em; }
+  .icono-grande { width: 100%; max-width: 380px; justify-self: center; filter: drop-shadow(0 24px 48px rgba(31, 44, 70, 0.25)); }
+  .botones { display: flex; flex-wrap: wrap; gap: 12px; }
+  .boton {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 20px; border-radius: 10px; font-weight: 650; font-size: 15px;
+  }
+  .boton:hover { text-decoration: none; filter: brightness(1.05); }
+  .boton.principal { background: var(--acento); color: var(--acento-texto); }
+  .boton.secundario { background: var(--superficie); color: var(--texto); }
+  .nota { font-size: 13px; color: var(--tenue); margin-top: 14px; }
+
+  /* Secciones */
+  section { padding: 56px 0; }
+  section h2 { font-size: 30px; font-weight: 750; letter-spacing: -0.01em; margin: 0 0 10px; }
+  section .intro { color: var(--suave); margin: 0 0 32px; max-width: 42em; }
+  .captura { width: 100%; border-radius: 14px; border: 1px solid var(--linea); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.12); display: block; }
+  .capturas { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  .funciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .funcion { background: var(--superficie); border-radius: 14px; padding: 22px; }
+  .funcion h3 { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
+  .funcion p { margin: 0; color: var(--suave); font-size: 14.5px; }
+
+  .pasos { counter-reset: paso; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 0; margin: 0; list-style: none; }
+  .pasos li { counter-increment: paso; padding-top: 44px; position: relative; color: var(--suave); font-size: 14.5px; }
+  .pasos li::before {
+    content: counter(paso); position: absolute; top: 0; left: 0;
+    width: 32px; height: 32px; border-radius: 50%; background: var(--acento); color: var(--acento-texto);
+    display: grid; place-items: center; font-weight: 750;
+  }
+  .pasos strong { color: var(--texto); display: block; font-weight: 700; }
+
+  .descargas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .descarga { border: 1px solid var(--linea); border-radius: 14px; padding: 22px; }
+  .descarga h3 { margin: 0 0 4px; font-size: 18px; font-weight: 700; }
+  .descarga p { margin: 0 0 16px; color: var(--suave); font-size: 14px; }
+
+  .politica { max-width: 46em; }
+  .politica h3 { font-size: 18px; font-weight: 700; margin: 28px 0 6px; }
+  .politica p, .politica li { color: var(--suave); }
+
+  footer { border-top: 1px solid var(--linea); padding: 28px 0 40px; color: var(--tenue); font-size: 13.5px; }
+  footer .contenedor { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+
+  /* Idioma: se muestra solo el elegido */
+  html[lang="es"] [lang="en"], html[lang="en"] [lang="es"] { display: none !important; }
+
+  @media (max-width: 820px) {
+    .portada { grid-template-columns: 1fr; padding-top: 24px; }
+    .icono-grande { max-width: 220px; order: -1; }
+    .capturas, .funciones, .descargas { grid-template-columns: 1fr; }
+    .pasos { grid-template-columns: 1fr 1fr; }
+    nav a { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="contenedor">
+    <a class="marca" href="#"><img src="icono-256.png" alt="">Tigrito</a>
+    <nav>
+      <a href="#funciones"><span lang="es">Funciones</span><span lang="en">Features</span></a>
+      <a href="#descargar"><span lang="es">Descargar</span><span lang="en">Download</span></a>
+      <a href="#privacidad"><span lang="es">Privacidad</span><span lang="en">Privacy</span></a>
+      <a href="https://github.com/OberonRey/Tigrito">GitHub</a>
+      <div class="idiomas" role="group" aria-label="Idioma / Language">
+        <button type="button" data-idioma="es">ES</button>
+        <button type="button" data-idioma="en">EN</button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="contenedor portada">
+    <div>
+      <h1>
+        <span lang="es">Quita la marca de IA de tus fotos</span>
+        <span lang="en">Remove the AI mark from your photos</span>
+      </h1>
+      <p class="lead">
+        <span lang="es">Si quitas un cable o una mancha con las herramientas generativas de Lightroom o Photoshop, Instagram puede etiquetar tu foto real como «Información de IA». Tigrito quita esa marca de los metadatos sin tocar un solo píxel.</span>
+        <span lang="en">If you remove a wire or a spot with Lightroom or Photoshop's generative tools, Instagram may label your real photo as “AI info”. Tigrito removes that mark from the metadata without touching a single pixel.</span>
+      </p>
+      <div class="botones">
+        <a class="boton principal" href="#descargar"><span lang="es">Descargar gratis</span><span lang="en">Download for free</span></a>
+        <a class="boton secundario" href="https://github.com/OberonRey/Tigrito"><span lang="es">Ver el código</span><span lang="en">View source</span></a>
+      </div>
+      <p class="nota">
+        <span lang="es">Windows, macOS y Linux · Gratis y de código abierto (MIT) · Funciona sin internet</span>
+        <span lang="en">Windows, macOS and Linux · Free and open source (MIT) · Works offline</span>
+      </p>
+    </div>
+    <img class="icono-grande" src="icono.png" alt="Icono de Tigrito: un gato limpiando una foto">
+  </div>
+
+  <section>
+    <div class="contenedor capturas">
+      <img class="captura" src="captura.png" alt="Tigrito en modo claro, con la marca de IA y el historial de ediciones de una foto">
+      <img class="captura" src="captura-oscuro.png" alt="Tigrito en modo oscuro, comparando antes y después de limpiar">
+    </div>
+  </section>
+
+  <section id="funciones">
+    <div class="contenedor">
+      <h2><span lang="es">Qué hace</span><span lang="en">What it does</span></h2>
+      <p class="intro">
+        <span lang="es">Adobe guarda en el archivo unas Content Credentials (C2PA) y un campo IPTC que dicen que la foto se editó con IA. Instagram los lee para poner la etiqueta. Tigrito los quita y verifica que la imagen quede idéntica.</span>
+        <span lang="en">Adobe writes Content Credentials (C2PA) and an IPTC field into the file saying the photo was edited with AI. Instagram reads them to apply the label. Tigrito removes them and checks that the image stays identical.</span>
+      </p>
+      <div class="funciones">
+        <div class="funcion">
+          <h3><span lang="es">Sin perder calidad</span><span lang="en">No quality loss</span></h3>
+          <p><span lang="es">No recomprime: los datos de la imagen se copian byte a byte.</span><span lang="en">No recompression: image data is copied byte for byte.</span></p>
+        </div>
+        <div class="funcion">
+          <h3><span lang="es">JPG, PNG, WebP y HEIC</span><span lang="en">JPG, PNG, WebP and HEIC</span></h3>
+          <p><span lang="es">Arrastra fotos o carpetas enteras a la ventana.</span><span lang="en">Drag photos or whole folders into the window.</span></p>
+        </div>
+        <div class="funcion">
+          <h3><span lang="es">Tres niveles</span><span lang="en">Three levels</span></h3>
+          <p><span lang="es">Solo la marca de IA, también tus datos privados (GPS, n.º de serie, autor), o una limpieza profunda de todos los metadatos.</span><span lang="en">Only the AI mark, also your private data (GPS, serial number, author), or a deep clean of all metadata.</span></p>
+        </div>
+        <div class="funcion">
+          <h3><span lang="es">Mira qué tiene cada foto</span><span lang="en">See what each photo holds</span></h3>
+          <p><span lang="es">Qué herramienta de IA se usó, quién lo firmó y el historial de ediciones con fecha y hora.</span><span lang="en">Which AI tool was used, who signed it and the edit history with date and time.</span></p>
+        </div>
+        <div class="funcion">
+          <h3><span lang="es">Antes y después</span><span lang="en">Before and after</span></h3>
+          <p><span lang="es">Ves qué se quitará y qué se conserva; al terminar, lo quitado aparece tachado.</span><span lang="en">See what will be removed and what is kept; afterwards, removed data is struck through.</span></p>
+        </div>
+        <div class="funcion">
+          <h3><span lang="es">Tus originales, a salvo</span><span lang="en">Your originals stay safe</span></h3>
+          <p><span lang="es">Por defecto guarda copias en una subcarpeta y nunca deja un archivo a medias.</span><span lang="en">By default it saves copies in a subfolder and never leaves a file half-written.</span></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="contenedor">
+      <h2><span lang="es">Cómo se usa</span><span lang="en">How to use it</span></h2>
+      <ol class="pasos">
+        <li><strong><span lang="es">Exporta</span><span lang="en">Export</span></strong><span lang="es">tus fotos como siempre desde Lightroom o Photoshop.</span><span lang="en">your photos as usual from Lightroom or Photoshop.</span></li>
+        <li><strong><span lang="es">Arrastra</span><span lang="en">Drag</span></strong><span lang="es">las fotos o la carpeta a Tigrito.</span><span lang="en">the photos or the folder into Tigrito.</span></li>
+        <li><strong><span lang="es">Limpia</span><span lang="en">Clean</span></strong><span lang="es">con un clic: elige qué quitar y dónde guardar.</span><span lang="en">with one click: choose what to remove and where to save.</span></li>
+        <li><strong><span lang="es">Sube</span><span lang="en">Upload</span></strong><span lang="es">a Instagram las fotos de la carpeta «sin-ia».</span><span lang="en">to Instagram the photos in the “no-ai” folder.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="descargar">
+    <div class="contenedor">
+      <h2><span lang="es">Descargar</span><span lang="en">Download</span></h2>
+      <p class="intro">
+        <span lang="es">Sin instalación. La última versión siempre está en GitHub.</span>
+        <span lang="en">No installation needed. The latest version is always on GitHub.</span>
+      </p>
+      <div class="descargas">
+        <div class="descarga">
+          <h3>Windows</h3>
+          <p><span lang="es">Un solo .exe. Si aparece «Windows protegió su PC», pulsa Más información → Ejecutar de todas formas.</span><span lang="en">A single .exe. If “Windows protected your PC” appears, click More info → Run anyway.</span></p>
+          <a class="boton principal" href="https://github.com/OberonRey/Tigrito/releases/latest"><span lang="es">Descargar para Windows</span><span lang="en">Download for Windows</span></a>
+        </div>
+        <div class="descarga">
+          <h3>macOS</h3>
+          <p><span lang="es">Apple Silicon e Intel. La primera vez, clic derecho → Abrir.</span><span lang="en">Apple Silicon and Intel. The first time, right-click → Open.</span></p>
+          <a class="boton secundario" href="https://github.com/OberonRey/Tigrito/releases/latest"><span lang="es">Descargar para Mac</span><span lang="en">Download for Mac</span></a>
+        </div>
+        <div class="descarga">
+          <h3>Linux</h3>
+          <p><span lang="es">Descomprime el .tar.gz y ejecuta ./tigrito.</span><span lang="en">Extract the .tar.gz and run ./tigrito.</span></p>
+          <a class="boton secundario" href="https://github.com/OberonRey/Tigrito/releases/latest"><span lang="es">Descargar para Linux</span><span lang="en">Download for Linux</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacidad">
+    <div class="contenedor"><div class="politica">
+      <h2><span lang="es">Privacidad y firma</span><span lang="en">Privacy and signing</span></h2>
+
+      <h3><span lang="es">Política de privacidad</span><span lang="en">Privacy policy</span></h3>
+      <p lang="es">Tigrito funciona entero en tu computador: tus fotos y sus datos nunca salen de él. La única conexión a internet es el aviso opcional de versión nueva, que al abrir la app hace una sola consulta a la API de GitHub (api.github.com) para leer el número de la última versión. No envía ningún dato tuyo ni de tus fotos, y se puede desactivar en Configuración → Avisar de versiones nuevas. Esta web no usa cookies ni analítica.</p>
+      <p lang="en">Tigrito works entirely on your computer: your photos and their data never leave it. The only network connection is the optional update check, which sends one request to the GitHub API (api.github.com) at startup to read the latest version number. It sends no data about you or your photos, and you can turn it off in Settings → Notify about new versions. This website uses no cookies or analytics.</p>
+
+      <h3><span lang="es">Política de firma de código</span><span lang="en">Code signing policy</span></h3>
+      <p lang="es">Las versiones para Windows se firman mediante el programa de código abierto de SignPath Foundation (solicitud en curso): firma de código gratuita proporcionada por <a href="https://about.signpath.io/">SignPath.io</a>, certificado de <a href="https://signpath.org/">SignPath Foundation</a>.</p>
+      <p lang="en">Windows releases are signed through the SignPath Foundation open-source program (application in progress): free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a>.</p>
+      <ul>
+        <li><span lang="es">Autores, revisores y aprobadores:</span><span lang="en">Committers, reviewers and approvers:</span> <a href="https://github.com/OberonRey">Nicolas Matias Fuentes Hernandez</a></li>
+        <li><span lang="es">Cada versión la compila GitHub Actions a partir del código público, y cada solicitud de firma se aprueba a mano.</span><span lang="en">Every release is built by GitHub Actions from the public source code, and each signing request is approved manually.</span></li>
+        <li><span lang="es">Solo se firma el ejecutable de Tigrito.</span><span lang="en">Only Tigrito's own executable is signed.</span></li>
+      </ul>
+
+      <h3><span lang="es">Úsalo con responsabilidad</span><span lang="en">Use it responsibly</span></h3>
+      <p lang="es">Tigrito está pensado para fotos reales con retoques pequeños, no para hacer pasar imágenes generadas por IA como fotografías reales.</p>
+      <p lang="en">Tigrito is meant for real photos with small retouches, not for passing off AI-generated images as real photographs.</p>
+    </div></div>
+  </section>
+</main>
+
+<footer>
+  <div class="contenedor">
+    <span>© 2026 Nicolas Matias Fuentes Hernandez · <a href="https://github.com/OberonRey/Tigrito/blob/main/LICENSE">MIT</a></span>
+    <span><span lang="es">Tipografía</span><span lang="en">Typeface</span> Manrope (<a href="https://github.com/OberonRey/Tigrito/blob/main/assets/fuentes/OFL.txt">OFL</a>) · <a href="https://github.com/OberonRey/Tigrito">GitHub</a></span>
+  </div>
+</footer>
+
+<script>
+  // Idioma: el guardado, o el del navegador (español si empieza por "es").
+  const guardado = localStorage.getItem("idioma");
+  const inicial = guardado || ((navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en");
+  function ponerIdioma(idioma) {
+    document.documentElement.lang = idioma;
+    document.querySelectorAll(".idiomas button").forEach(b => b.setAttribute("aria-pressed", b.dataset.idioma === idioma));
+    document.title = idioma === "es" ? "Tigrito · Quita la marca de IA de tus fotos" : "Tigrito · Remove the AI mark from your photos";
+  }
+  document.querySelectorAll(".idiomas button").forEach(b => b.addEventListener("click", () => {
+    localStorage.setItem("idioma", b.dataset.idioma);
+    ponerIdioma(b.dataset.idioma);
+  }));
+  ponerIdioma(inicial);
+</script>
+</body>
+</html>

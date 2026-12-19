@@ -201,6 +201,81 @@ pub fn privados(tiff: &[u8]) -> Privados {
     p
 }
 
+/// ¿El EXIF solo contiene la orientación (o nada)? Así queda tras la limpieza
+/// profunda, y no cuenta como metadato.
+pub fn solo_orientacion(tiff: &[u8]) -> bool {
+    const ORIENTACION: u16 = 0x0112;
+    let Some(t) = Tiff::new(tiff) else { return false };
+    let Some(ifd0) = t.ifd0() else { return false };
+    let Some(entradas) = t.entradas(ifd0) else { return false };
+    let siguiente = t.u32(ifd0 + 2 + entradas.len() * 12).unwrap_or(0);
+    siguiente == 0 && entradas.iter().all(|e| e.tag == ORIENTACION)
+}
+
+/// Un EXIF mínimo que solo guarda la orientación de la foto.
+pub fn tiff_solo_orientacion(orientacion: u16) -> Vec<u8> {
+    let mut v = b"II*\0".to_vec();
+    v.extend_from_slice(&8u32.to_le_bytes()); // IFD0 en el byte 8
+    v.extend_from_slice(&1u16.to_le_bytes()); // 1 entrada
+    v.extend_from_slice(&0x0112u16.to_le_bytes()); // Orientation
+    v.extend_from_slice(&3u16.to_le_bytes()); // SHORT
+    v.extend_from_slice(&1u32.to_le_bytes()); // 1 valor
+    v.extend_from_slice(&orientacion.to_le_bytes());
+    v.extend_from_slice(&[0, 0]);
+    v.extend_from_slice(&0u32.to_le_bytes()); // sin IFD siguiente
+    v
+}
+
+/// Vacía el EXIF sin mover bytes: pone a cero todas las tablas y sus valores
+/// (IFD0, Exif, GPS, Interop e IFD1 con su miniatura) y deja IFD0 sin entradas.
+pub fn vaciar_en_sitio(tiff: &mut [u8]) -> bool {
+    const INTEROP: u16 = 0xA005;
+    const MINIATURA: u16 = 0x0201;
+    const LARGO_MINIATURA: u16 = 0x0202;
+    let (ifd0, rangos) = {
+        let Some(t) = Tiff::new(tiff) else { return false };
+        let Some(ifd0) = t.ifd0() else { return false };
+        let Some(e0) = t.entradas(ifd0) else { return false };
+        let mut ifds = vec![ifd0];
+        if let Some(ifd1) = t.u32(ifd0 + 2 + e0.len() * 12).map(|v| v as usize).filter(|&v| v != 0) {
+            ifds.push(ifd1);
+        }
+        for tag in [EXIF_IFD, GPS_IFD] {
+            if let Some(sub) = t.sub_ifd(ifd0, tag) {
+                ifds.push(sub);
+            }
+        }
+        if let Some(sub) = t.sub_ifd(ifd0, EXIF_IFD).and_then(|e| t.sub_ifd(e, INTEROP)) {
+            ifds.push(sub);
+        }
+        let mut rangos = Vec::new();
+        for &ifd in &ifds {
+            let Some(entradas) = t.entradas(ifd) else { continue };
+            for e in &entradas {
+                if let Some(r) = t.valor(e) {
+                    rangos.push(r);
+                }
+            }
+            // Miniatura JPEG de IFD1.
+            let buscar = |tag: u16| entradas.iter().find(|e| e.tag == tag).and_then(|e| t.u32(e.pos + 8));
+            if let (Some(ini), Some(largo)) = (buscar(MINIATURA), buscar(LARGO_MINIATURA)) {
+                let (ini, largo) = (ini as usize, largo as usize);
+                if ini.checked_add(largo).is_some_and(|f| f <= tiff.len()) {
+                    rangos.push(ini..ini + largo);
+                }
+            }
+            rangos.push(ifd..ifd + 2 + entradas.len() * 12 + 4);
+        }
+        (ifd0, rangos)
+    };
+    for r in rangos {
+        tiff[r].fill(0);
+    }
+    // IFD0 queda con 0 entradas y sin IFD siguiente.
+    tiff[ifd0..ifd0 + 6].fill(0);
+    true
+}
+
 /// Quita del TIFF la ubicación GPS, los números de serie y el autor.
 /// Devuelve `true` si cambió algo. Si la estructura no es válida, no toca nada.
 pub fn limpiar_privados(tiff: &mut [u8]) -> bool {
@@ -312,6 +387,25 @@ pub(crate) mod tests {
         assert_eq!(d.serie.as_deref(), Some("5012345"));
         assert_eq!(d.autor.as_deref(), Some("Nicolas"));
         assert_eq!(privados(&t), Privados { gps: true, serie: true, autor: true });
+    }
+
+    #[test]
+    fn vacia_todo_sin_cambiar_el_largo() {
+        let mut t = tiff_de_prueba();
+        let largo = t.len();
+        assert!(!solo_orientacion(&t));
+        assert!(vaciar_en_sitio(&mut t));
+        assert_eq!(t.len(), largo);
+        assert!(solo_orientacion(&t));
+        assert_eq!(descripcion(&t), Descripcion::default());
+        assert!(t[8..].iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn exif_minimo_de_orientacion() {
+        let t = tiff_solo_orientacion(6);
+        assert!(solo_orientacion(&t));
+        assert_eq!(orientacion(&t), 6);
     }
 
     #[test]

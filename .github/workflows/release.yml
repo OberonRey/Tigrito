@@ -20,11 +20,39 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test
       - run: cargo build --release
+
+      # --- Firma con SignPath Foundation ---------------------------------
+      # Solo se activa cuando están configurados, en Settings → Secrets and
+      # variables → Actions del repositorio:
+      #   variable SIGNPATH_ORGANIZATION_ID y secreto SIGNPATH_API_TOKEN.
+      # Mientras tanto, el .exe se publica sin firmar.
+      - name: Subir el .exe sin firmar (para SignPath)
+        id: sin-firmar
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-sin-firmar
+          path: target/release/tigrito.exe
+      - name: Firmar con SignPath
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'Tigrito' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.sin-firmar.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: firmado
+      # ---------------------------------------------------------------------
+
       - name: Empaquetar
         shell: bash
         run: |
           mkdir dist
-          cp target/release/tigrito.exe "dist/tigrito-${GITHUB_REF_NAME}-windows-x64.exe"
+          EXE=target/release/tigrito.exe
+          if [ -f firmado/tigrito.exe ]; then EXE=firmado/tigrito.exe; echo "Usando el .exe firmado"; fi
+          cp "$EXE" "dist/tigrito-${GITHUB_REF_NAME}-windows-x64.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: windows

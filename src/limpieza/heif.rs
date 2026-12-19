@@ -92,7 +92,41 @@ pub fn partes(d: &[u8]) -> Result<Partes, Error> {
     }
     p.xmp = rangos_xmp(d, &c2pa).into_iter().map(|r| d[r].to_vec()).collect();
     p.exif = inicio_exif(d, &c2pa).map(|i| d[i..].to_vec());
+    if !p.xmp.is_empty() {
+        p.anotar("XMP");
+    }
+    if p.exif.as_deref().is_some_and(|t| !exif::solo_orientacion(t)) {
+        p.anotar("EXIF");
+    }
     Ok(p)
+}
+
+/// Limpieza profunda sin mover bytes: C2PA a relleno, XMP en blanco y EXIF vaciado.
+/// (En HEIF la orientación va en la caja `irot`, que no se toca.)
+pub fn limpiar_todo(d: &[u8]) -> Result<Vec<u8>, Error> {
+    let c2pa = cajas_c2pa(d)?;
+    let xmps = rangos_xmp(d, &c2pa);
+    let exif_inicio = inicio_exif(d, &c2pa);
+    let mut salida = d.to_vec();
+    for (r, cabecera) in &c2pa {
+        salida[r.start + 4..r.start + 8].copy_from_slice(b"free");
+        salida[r.start + cabecera..r.end].fill(0);
+    }
+    for r in &xmps {
+        salida[r.clone()].fill(b' ');
+    }
+    if let Some(i) = exif_inicio {
+        exif::vaciar_en_sitio(&mut salida[i..]);
+    }
+    let permitido = |p: usize| {
+        c2pa.iter().any(|(r, _)| r.contains(&p))
+            || xmps.iter().any(|r| r.contains(&p))
+            || exif_inicio.is_some_and(|i| p >= i)
+    };
+    if salida.len() != d.len() || d.iter().zip(&salida).enumerate().any(|(p, (a, b))| a != b && !permitido(p)) {
+        return Err(Error::Verificacion);
+    }
+    Ok(salida)
 }
 
 pub fn limpiar(d: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
@@ -106,9 +140,9 @@ pub fn limpiar(d: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
         salida[r.start + cabecera..r.end].fill(0);
     }
     for r in &xmps {
-        xmp::limpiar_en_sitio(&mut salida[r.clone()], opciones.privacidad);
+        xmp::limpiar_en_sitio(&mut salida[r.clone()], opciones.quita_privados());
     }
-    if opciones.privacidad
+    if opciones.quita_privados()
         && let Some(i) = exif_inicio
     {
         exif::limpiar_privados(&mut salida[i..]);
@@ -118,7 +152,7 @@ pub fn limpiar(d: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
     let permitido = |p: usize| {
         c2pa.iter().any(|(r, _)| r.contains(&p))
             || xmps.iter().any(|r| r.contains(&p))
-            || (opciones.privacidad && exif_inicio.is_some_and(|i| p >= i))
+            || (opciones.quita_privados() && exif_inicio.is_some_and(|i| p >= i))
     };
     if salida.len() != d.len() || d.iter().zip(&salida).enumerate().any(|(p, (a, b))| a != b && !permitido(p)) {
         return Err(Error::Verificacion);
@@ -160,11 +194,21 @@ mod tests {
         let a = analizar(&datos).unwrap();
         assert!(a.bloques_c2pa == 1 && a.xmp_ia && a.privados.gps);
 
-        let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: true }).unwrap();
+        let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: true, profunda: false }).unwrap();
         assert_eq!(salida.len(), datos.len());
         let b = analizar(&salida).unwrap();
         assert!(!b.tiene_marca() && !b.privados.alguno());
         assert!(super::buscar(&salida, b"free", 0).is_some());
         assert!(super::buscar(&salida, b"imagen-hevc", 0).is_some());
+    }
+
+    #[test]
+    fn limpieza_profunda_en_sitio() {
+        let datos = heic();
+        let profunda = Opciones { privacidad: false, profunda: true };
+        let (salida, _) = limpiar_todo(&datos, profunda).unwrap();
+        assert_eq!(salida.len(), datos.len());
+        let b = analizar(&salida).unwrap();
+        assert!(b.metadatos.is_empty() && !b.necesita_limpieza(profunda));
     }
 }

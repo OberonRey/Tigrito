@@ -40,9 +40,19 @@ fn escribir(salida: &mut Vec<u8>, tipo: &[u8; 4], datos: &[u8]) -> Result<(), Er
     Ok(())
 }
 
+/// Bloques de la imagen: se conservan en la limpieza profunda.
+const DE_IMAGEN: &[&[u8; 4]] = &[b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ANIM", b"ANMF", b"ICCP"];
+
 pub fn partes(d: &[u8]) -> Result<Partes, Error> {
     let mut p = Partes::default();
     for b in leer_bloques(d)? {
+        match &b.tipo {
+            t if DE_IMAGEN.contains(&t) || t == b"C2PA" => {}
+            b"EXIF" if exif::solo_orientacion(&b.datos[inicio_tiff(b.datos)..]) => {}
+            b"EXIF" => p.anotar("EXIF"),
+            b"XMP " => p.anotar("XMP"),
+            _ => p.anotar("otros"),
+        }
         match &b.tipo {
             b"C2PA" => {
                 p.bloques_c2pa += 1;
@@ -65,10 +75,10 @@ pub fn limpiar(d: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
         match &b.tipo {
             b"C2PA" => continue,
             b"XMP " => {
-                escribir(&mut salida, b"XMP ", &xmp::limpiar(b.datos, opciones.privacidad))?;
+                escribir(&mut salida, b"XMP ", &xmp::limpiar(b.datos, opciones.quita_privados()))?;
                 continue;
             }
-            b"EXIF" if opciones.privacidad => {
+            b"EXIF" if opciones.quita_privados() => {
                 let mut datos = b.datos.to_vec();
                 let i = inicio_tiff(&datos);
                 exif::limpiar_privados(&mut datos[i..]);
@@ -86,10 +96,37 @@ pub fn limpiar(d: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
     let despues = leer_bloques(&salida)?;
     let intactos_despues: Vec<_> = despues
         .iter()
-        .filter(|b| &b.tipo != b"XMP " && !(&b.tipo == b"EXIF" && opciones.privacidad))
+        .filter(|b| &b.tipo != b"XMP " && !(&b.tipo == b"EXIF" && opciones.quita_privados()))
         .map(|b| (b.tipo, b.datos))
         .collect();
     if intactos_antes != intactos_despues {
+        return Err(Error::Verificacion);
+    }
+    Ok(salida)
+}
+
+/// Limpieza profunda: solo quedan los bloques de la imagen y el perfil ICC.
+pub fn limpiar_todo(d: &[u8]) -> Result<Vec<u8>, Error> {
+    let bloques = leer_bloques(d)?;
+    let mut salida = Vec::with_capacity(d.len());
+    salida.extend_from_slice(b"RIFF\0\0\0\0WEBP");
+    let mut antes = Vec::new();
+    for b in bloques.iter().filter(|b| DE_IMAGEN.contains(&&b.tipo)) {
+        if &b.tipo == b"VP8X" && !b.datos.is_empty() {
+            // Ya no hay EXIF (bit 3) ni XMP (bit 2).
+            let mut cabecera = b.datos.to_vec();
+            cabecera[0] &= !0x0C;
+            escribir(&mut salida, b"VP8X", &cabecera)?;
+            continue;
+        }
+        antes.push((b.tipo, b.datos));
+        escribir(&mut salida, &b.tipo, b.datos)?;
+    }
+    let total = u32::try_from(salida.len() - 8).map_err(|_| Error::Verificacion)?;
+    salida[4..8].copy_from_slice(&total.to_le_bytes());
+    let despues: Vec<_> =
+        leer_bloques(&salida)?.iter().filter(|b| &b.tipo != b"VP8X").map(|b| (b.tipo, b.datos)).collect();
+    if antes != despues {
         return Err(Error::Verificacion);
     }
     Ok(salida)
@@ -128,6 +165,26 @@ mod tests {
             (b"VP8X", vec![0; 10]),
             vp8,
             (b"XMP ", br#"<rdf:Description dc:format="image/webp"/>"#.to_vec()),
+        ]);
+        assert_eq!(salida, esperado);
+    }
+
+    #[test]
+    fn limpieza_profunda() {
+        let datos = webp(&[
+            (b"VP8X", vec![0x2C, 0, 0, 0, 0, 0, 0, 0, 0, 0]), // ICC + EXIF + XMP
+            (b"ICCP", b"perfil".to_vec()),
+            (b"VP8 ", vec![9, 8, 7]),
+            (b"EXIF", exif::tests::tiff_de_prueba()),
+            (b"XMP ", b"<x:xmpmeta/>".to_vec()),
+        ]);
+        let a = analizar(&datos).unwrap();
+        assert_eq!(a.metadatos, vec!["EXIF", "XMP"]);
+        let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: false, profunda: true }).unwrap();
+        let esperado = webp(&[
+            (b"VP8X", vec![0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+            (b"ICCP", b"perfil".to_vec()),
+            (b"VP8 ", vec![9, 8, 7]),
         ]);
         assert_eq!(salida, esperado);
     }

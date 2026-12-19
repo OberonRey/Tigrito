@@ -54,8 +54,28 @@ pub struct Textos {
     pub opcion_subcarpeta_ayuda: &'static str,
     pub opcion_reemplazar: &'static str,
     pub opcion_reemplazar_ayuda: &'static str,
-    pub privacidad: &'static str,
-    pub privacidad_ayuda: &'static str,
+    pub quitar: &'static str,
+    pub nivel_ia: &'static str,
+    pub nivel_ia_ayuda: &'static str,
+    pub nivel_privados: &'static str,
+    pub nivel_privados_ayuda: &'static str,
+    pub nivel_todo: &'static str,
+    pub nivel_todo_ayuda: &'static str,
+    pub valor_nivel_ia: &'static str,
+    pub valor_nivel_privados: &'static str,
+    pub valor_nivel_todo: &'static str,
+    pub profunda_detalle: &'static str,
+    pub otros_metadatos: &'static str,
+    pub nivel_ia_detalle: &'static str,
+    pub nivel_privados_detalle: &'static str,
+    pub nivel_todo_detalle: &'static str,
+    pub opcion_reemplazar_detalle: &'static str,
+    pub configuracion: &'static str,
+    pub etiqueta_idioma: &'static str,
+    pub idioma_sistema: &'static str,
+    pub idioma_sistema_ayuda: &'static str,
+    pub buscar_version: &'static str,
+    pub buscar_version_ayuda: &'static str,
     pub trabajando: &'static str,
     pub nada_que_quitar: &'static str,
     pub estado_revisando: &'static str,
@@ -124,8 +144,28 @@ pub const ES: Textos = Textos {
     opcion_subcarpeta_ayuda: "Los originales no se tocan",
     opcion_reemplazar: "Reemplazar originales",
     opcion_reemplazar_ayuda: "Se sobrescriben las fotos",
-    privacidad: "Quitar también GPS, n.º de serie y autor",
-    privacidad_ayuda: "Borra la ubicación, los números de serie de la cámara y del objetivo, y el nombre del autor.",
+    quitar: "Quitar",
+    nivel_ia: "Solo la marca de IA",
+    nivel_ia_ayuda: "Conserva todos los demás metadatos",
+    nivel_privados: "Marca de IA y datos privados",
+    nivel_privados_ayuda: "También la ubicación GPS, los números de serie y el autor",
+    nivel_todo: "Limpieza profunda",
+    nivel_todo_ayuda: "Todos los metadatos. Se conservan el perfil de color y la orientación;\nlas fotos HDR quedan como fotos normales.",
+    valor_nivel_ia: "solo la marca de IA",
+    valor_nivel_privados: "marca de IA y datos privados",
+    valor_nivel_todo: "todos los metadatos",
+    profunda_detalle: "La limpieza profunda quitará todos los metadatos; se conservan el perfil de color y la orientación.",
+    otros_metadatos: "Bloques",
+    nivel_ia_detalle: "Quita solo lo que hace que Instagram ponga «Información de IA»: las Content Credentials (C2PA) y la marca DigitalSourceType del XMP. Todo lo demás (cámara, objetivo, fecha, ubicación, copyright) queda igual.",
+    nivel_privados_detalle: "Además de la marca de IA, borra la ubicación GPS (también ciudad y país), los números de serie de la cámara y del objetivo, y el nombre del autor. Se conservan la cámara, el objetivo, la fecha y el copyright.",
+    nivel_todo_detalle: "Borra todos los metadatos: EXIF, XMP, IPTC, comentarios, C2PA y las imágenes extra que algunos JPEG llevan al final. Solo se conservan el perfil de color (ICC) y la orientación, que son parte de cómo se ve la foto. Las fotos HDR quedan como fotos normales.",
+    opcion_reemplazar_detalle: "Las fotos limpias reemplazan a las originales. No se puede deshacer.",
+    configuracion: "Configuración",
+    etiqueta_idioma: "Idioma",
+    idioma_sistema: "Automático",
+    idioma_sistema_ayuda: "Según el idioma del sistema",
+    buscar_version: "Avisar de versiones nuevas",
+    buscar_version_ayuda: "Al abrir, consulta GitHub para ver si hay una versión nueva. No envía ningún dato de tus fotos.",
     trabajando: "Trabajando…",
     nada_que_quitar: "Nada que quitar",
     estado_revisando: "revisando…",
@@ -151,7 +191,7 @@ pub const ES: Textos = Textos {
     objetivo: "Objetivo",
     fecha: "Fecha",
     mostrar_en_carpeta: "Mostrar en la carpeta",
-    privados_nota: "Activa «Quitar también GPS…» abajo para borrarlos.",
+    privados_nota: "Elige «Marca de IA y datos privados» abajo para borrarlos.",
     historial: "Historial de ediciones",
     seccion_metadatos: "Qué se quita",
     seccion_cambios: "Antes → después",
@@ -193,8 +233,28 @@ pub const EN: Textos = Textos {
     opcion_subcarpeta_ayuda: "Originals are left untouched",
     opcion_reemplazar: "Replace originals",
     opcion_reemplazar_ayuda: "Photos are overwritten",
-    privacidad: "Also remove GPS, serial no. and author",
-    privacidad_ayuda: "Removes the location, the camera and lens serial numbers, and the author's name.",
+    quitar: "Remove",
+    nivel_ia: "Only the AI mark",
+    nivel_ia_ayuda: "Keeps all other metadata",
+    nivel_privados: "AI mark and private data",
+    nivel_privados_ayuda: "Also GPS location, serial numbers and author",
+    nivel_todo: "Deep clean",
+    nivel_todo_ayuda: "All metadata. Color profile and orientation are kept;\nHDR photos become standard photos.",
+    valor_nivel_ia: "only the AI mark",
+    valor_nivel_privados: "AI mark and private data",
+    valor_nivel_todo: "all metadata",
+    profunda_detalle: "Deep clean will remove all metadata; color profile and orientation are kept.",
+    otros_metadatos: "Blocks",
+    nivel_ia_detalle: "Removes only what makes Instagram show “AI info”: Content Credentials (C2PA) and the DigitalSourceType mark in the XMP. Everything else (camera, lens, date, location, copyright) stays the same.",
+    nivel_privados_detalle: "Besides the AI mark, removes the GPS location (including city and country), the camera and lens serial numbers, and the author's name. Camera, lens, date and copyright are kept.",
+    nivel_todo_detalle: "Removes all metadata: EXIF, XMP, IPTC, comments, C2PA and the extra images some JPEGs carry at the end. Only the color profile (ICC) and orientation are kept, since they are part of how the photo looks. HDR photos become standard photos.",
+    opcion_reemplazar_detalle: "Cleaned photos replace the originals. This can't be undone.",
+    configuracion: "Settings",
+    etiqueta_idioma: "Language",
+    idioma_sistema: "Automatic",
+    idioma_sistema_ayuda: "Follows the system language",
+    buscar_version: "Notify about new versions",
+    buscar_version_ayuda: "At startup, checks GitHub for a new version. No data about your photos is sent.",
     trabajando: "Working…",
     nada_que_quitar: "Nothing to remove",
     estado_revisando: "checking…",
@@ -220,7 +280,7 @@ pub const EN: Textos = Textos {
     objetivo: "Lens",
     fecha: "Date",
     mostrar_en_carpeta: "Show in folder",
-    privados_nota: "Turn on “Also remove GPS…” below to remove them.",
+    privados_nota: "Choose “AI mark and private data” below to remove them.",
     historial: "Edit history",
     seccion_metadatos: "What gets removed",
     seccion_cambios: "Before → after",
@@ -297,6 +357,15 @@ impl Textos {
         }
     }
 
+    pub fn con_metadatos(&self, k: usize, total: usize) -> String {
+        match (self.es(), k == 1) {
+            (true, true) => format!("1 de {} tiene metadatos", self.fotos(total)),
+            (true, false) => format!("{k} de {} tienen metadatos", self.fotos(total)),
+            (false, true) => format!("1 of {} has metadata", self.fotos(total)),
+            (false, false) => format!("{k} of {} have metadata", self.fotos(total)),
+        }
+    }
+
     pub fn con_privados(&self, k: usize, total: usize) -> String {
         match (self.es(), k == 1) {
             (true, true) => format!("1 de {} tiene datos privados", self.fotos(total)),
@@ -311,6 +380,14 @@ impl Textos {
             format!("  ·  Además, {} con datos privados.", self.fotos(k))
         } else {
             format!("  ·  Also, {} with private data.", self.fotos(k))
+        }
+    }
+
+    pub fn mas_metadatos(&self, k: usize) -> String {
+        if self.es() {
+            format!("  ·  Además, {} con otros metadatos.", self.fotos(k))
+        } else {
+            format!("  ·  Also, {} with other metadata.", self.fotos(k))
         }
     }
 
@@ -353,6 +430,18 @@ impl Textos {
 
     pub fn valor_subcarpeta(&self) -> String {
         if self.es() { format!("subcarpeta «{}»", self.subcarpeta) } else { format!("“{}” subfolder", self.subcarpeta) }
+    }
+
+    pub fn opcion_subcarpeta_detalle(&self) -> String {
+        if self.es() {
+            format!("Las fotos limpias se guardan en una subcarpeta «{}» junto a las originales, que no se modifican.", self.subcarpeta)
+        } else {
+            format!("Cleaned photos are saved in a “{}” subfolder next to the originals, which are left untouched.", self.subcarpeta)
+        }
+    }
+
+    pub fn version(&self, v: &str) -> String {
+        if self.es() { format!("Tigrito · versión {v}") } else { format!("Tigrito · version {v}") }
     }
 
     pub fn valor_reemplazar(&self) -> &'static str {

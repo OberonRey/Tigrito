@@ -7,7 +7,7 @@ mod textos;
 mod vista;
 
 use eframe::egui::{
-    self, Align, Color32, CornerRadius, Layout, Margin, Pos2, Rect, RichText, Sense, Stroke,
+    self, Align, Color32, CornerRadius, Layout, Margin, Rect, RichText, Sense, Stroke,
     Theme, UiBuilder, Visuals, vec2,
 };
 use limpieza::{Analisis, Destino, EXTENSIONES, Opciones};
@@ -167,7 +167,21 @@ fn main() -> eframe::Result {
                     Some("reemplazar") => Destino::Sobrescribir,
                     _ => Destino::Subcarpeta,
                 };
-                app.privacidad = s.get_string("privacidad").as_deref() == Some("1");
+                app.pref_idioma = match s.get_string("idioma").as_deref() {
+                    Some("es") => PrefIdioma::Es,
+                    Some("en") => PrefIdioma::En,
+                    _ => PrefIdioma::Sistema,
+                };
+                app.t = app.pref_idioma.textos();
+                app.buscar_version = s.get_string("buscar_version").as_deref() != Some("0");
+                app.nivel = match (s.get_string("nivel").as_deref(), s.get_string("privacidad").as_deref()) {
+                    (Some("todo"), _) => Nivel::Todo,
+                    (Some("privados"), _) | (None, Some("1")) => Nivel::Privados,
+                    _ => Nivel::Ia,
+                };
+            }
+            if app.buscar_version {
+                app.buscar_version_nueva(&cc.egui_ctx);
             }
             app.agregar(iniciales, &cc.egui_ctx);
             Ok(Box::new(app))
@@ -188,7 +202,7 @@ enum Estado {
         antes: Box<Analisis>,
         /// Análisis del archivo ya limpio (para comparar antes y después).
         despues: Option<Box<Analisis>>,
-        privacidad: bool,
+        opciones: Opciones,
         ruta: PathBuf,
     },
     Error(String),
@@ -200,6 +214,41 @@ struct Foto {
     nombre: String,
     bytes: u64,
     estado: Estado,
+}
+
+/// Idioma elegido en la configuración.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PrefIdioma {
+    Sistema,
+    Es,
+    En,
+}
+
+impl PrefIdioma {
+    fn textos(self) -> &'static Textos {
+        match self {
+            PrefIdioma::Sistema => Idioma::del_sistema().textos(),
+            PrefIdioma::Es => Idioma::Es.textos(),
+            PrefIdioma::En => Idioma::En.textos(),
+        }
+    }
+}
+
+/// Cuánto quitar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Nivel {
+    /// Solo la marca de IA.
+    Ia,
+    /// La marca de IA y los datos privados (GPS, serie, autor).
+    Privados,
+    /// Todos los metadatos (limpieza profunda).
+    Todo,
+}
+
+impl Nivel {
+    fn opciones(self) -> Opciones {
+        Opciones { privacidad: self != Nivel::Ia, profunda: self == Nivel::Todo }
+    }
 }
 
 enum Trabajo {
@@ -225,7 +274,8 @@ struct App {
     fotos: Vec<Foto>,
     siguiente_id: u64,
     destino: Destino,
-    privacidad: bool,
+    nivel: Nivel,
+    pref_idioma: PrefIdioma,
     tx: Sender<(u64, Estado)>,
     rx: Receiver<(u64, Estado)>,
     /// Última carpeta donde se guardaron fotos (modo subcarpeta).
@@ -245,6 +295,9 @@ struct App {
     en_borde: bool,
     icono: egui::TextureHandle,
     nueva: Option<actualizacion::Nueva>,
+    /// Consultar GitHub al abrir para avisar de versiones nuevas (se puede desactivar).
+    buscar_version: bool,
+    tx_nueva: Sender<Option<actualizacion::Nueva>>,
     rx_nueva: Receiver<Option<actualizacion::Nueva>>,
 }
 
@@ -287,18 +340,13 @@ impl App {
         let (tx, rx) = mpsc::channel();
         let (tx_vista, rx_vista) = mpsc::channel();
         let (tx_nueva, rx_nueva) = mpsc::channel();
-        // Aviso de versión nueva, en segundo plano.
-        let c = ctx.clone();
-        thread::spawn(move || {
-            let _ = tx_nueva.send(actualizacion::buscar());
-            c.request_repaint();
-        });
         Self {
             t,
             fotos: Vec::new(),
             siguiente_id: 0,
             destino: Destino::Subcarpeta,
-            privacidad: false,
+            nivel: Nivel::Ia,
+            pref_idioma: PrefIdioma::Sistema,
             tx,
             rx,
             ultima_carpeta: None,
@@ -312,12 +360,23 @@ impl App {
             tx_vista,
             rx_vista,
             nueva: None,
+            buscar_version: true,
+            tx_nueva,
             rx_nueva,
         }
     }
 
+    /// Consulta en segundo plano si hay una versión nueva en GitHub.
+    fn buscar_version_nueva(&self, ctx: &egui::Context) {
+        let (tx, c) = (self.tx_nueva.clone(), ctx.clone());
+        thread::spawn(move || {
+            let _ = tx.send(actualizacion::buscar());
+            c.request_repaint();
+        });
+    }
+
     fn opciones(&self) -> Opciones {
-        Opciones { privacidad: self.privacidad }
+        self.nivel.opciones()
     }
 
     /// ¿Esta foto tiene algo que quitar con las opciones actuales?
@@ -394,7 +453,7 @@ impl App {
                             Ok((antes, ruta)) => Estado::Limpiada {
                                 antes: Box::new(antes),
                                 despues: limpieza::analizar_archivo(&ruta).ok().map(Box::new),
-                                privacidad: opciones.privacidad,
+                                opciones,
                                 ruta,
                             },
                             Err(e) => Estado::Error(t.error(&e)),
@@ -536,6 +595,35 @@ impl App {
                     ui.add_space(6.0);
                 }
                 ui.spacing_mut().item_spacing.x = 14.0;
+                let config = boton_configuracion(ui, p, t);
+                let antes = self.pref_idioma;
+                egui::Popup::menu(&config).width(260.0).show(|ui| {
+                    ui.add_space(4.0);
+                    ui.label(peso(RichText::new(t.configuracion).size(14.0).color(p.texto), 650.0));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(t.etiqueta_idioma).size(12.0).color(p.tenue));
+                    let i = &mut self.pref_idioma;
+                    opcion_menu(ui, p, i, PrefIdioma::Sistema, t.idioma_sistema, t.idioma_sistema_ayuda, None);
+                    opcion_menu(ui, p, i, PrefIdioma::Es, "Español", "Interfaz en español", None);
+                    opcion_menu(ui, p, i, PrefIdioma::En, "English", "English interface", None);
+                    ui.add_space(4.0);
+                    ui.separator();
+                    let casilla = ui
+                        .checkbox(&mut self.buscar_version, RichText::new(t.buscar_version).size(13.0).color(p.texto))
+                        .on_hover_text(t.buscar_version_ayuda);
+                    if casilla.changed() {
+                        if self.buscar_version {
+                            self.buscar_version_nueva(ui.ctx());
+                        } else {
+                            self.nueva = None;
+                        }
+                    }
+                    ui.separator();
+                    ui.label(RichText::new(t.version(env!("CARGO_PKG_VERSION"))).size(12.0).color(p.tenue));
+                });
+                if self.pref_idioma != antes {
+                    self.t = self.pref_idioma.textos();
+                }
                 boton_tema(ui, p, t);
                 if boton_fantasma(ui, p, t.agregar_carpeta).clicked() {
                     self.elegir_carpeta(ui.ctx());
@@ -576,11 +664,10 @@ impl App {
         let analizando = self.contar(|e| matches!(e, Estado::Analizando));
         let limpiando = self.contar(|e| matches!(e, Estado::Limpiando));
         let con_marca = self.contar(|e| matches!(e, Estado::Analizada(a) if a.tiene_marca()));
-        let con_privados = if self.privacidad {
-            self.contar(|e| matches!(e, Estado::Analizada(a) if a.privados.alguno()))
-        } else {
-            0
-        };
+        let opciones = self.opciones();
+        // Fotos sin marca de IA pero con algo que quitar (datos privados u otros metadatos).
+        let con_privados =
+            self.contar(|e| matches!(e, Estado::Analizada(a) if !a.tiene_marca() && a.necesita_limpieza(opciones)));
         let pendientes = self.contar(|e| self.pendiente(e));
         let limpiadas = self.contar(|e| matches!(e, Estado::Limpiada { .. }));
         let errores = self.contar(|e| matches!(e, Estado::Error(_)));
@@ -591,10 +678,14 @@ impl App {
             (t.quitando(limpiando), t.limpiando_detalle.to_string())
         } else if con_marca > 0 {
             let mut d = t.con_marca_detalle.to_string();
-            if con_privados > 0 {
+            if con_privados > 0 && self.nivel == Nivel::Todo {
+                d.push_str(&t.mas_metadatos(con_privados));
+            } else if con_privados > 0 {
                 d.push_str(&t.mas_privados(con_privados));
             }
             (t.con_marca(con_marca, total), d)
+        } else if pendientes > 0 && self.nivel == Nivel::Todo {
+            (t.con_metadatos(pendientes, total), t.profunda_detalle.to_string())
         } else if pendientes > 0 {
             (t.con_privados(pendientes, total), t.privados_detalle.to_string())
         } else if limpiadas > 0 {
@@ -698,6 +789,7 @@ impl App {
                             Destino::Subcarpeta,
                             &t.opcion_subcarpeta(),
                             t.opcion_subcarpeta_ayuda,
+                            Some(&t.opcion_subcarpeta_detalle()),
                         );
                         opcion_menu(
                             ui,
@@ -706,11 +798,34 @@ impl App {
                             Destino::Sobrescribir,
                             t.opcion_reemplazar,
                             t.opcion_reemplazar_ayuda,
+                            Some(t.opcion_reemplazar_detalle),
                         );
                     });
                 });
                 ui.add_space(2.0);
-                interruptor(ui, p, &mut self.privacidad, t.privacidad, t.privacidad_ayuda);
+                ui.horizontal(|ui| {
+                    let valor = match self.nivel {
+                        Nivel::Ia => t.valor_nivel_ia,
+                        Nivel::Privados => t.valor_nivel_privados,
+                        Nivel::Todo => t.valor_nivel_todo,
+                    };
+                    ui.label(RichText::new(t.quitar).size(13.0).color(p.tenue));
+                    ui.menu_button(RichText::new(format!("{valor}  ▾")).size(13.0).color(p.texto), |ui| {
+                        ui.set_min_width(330.0);
+                        let n = &mut self.nivel;
+                        opcion_menu(ui, p, n, Nivel::Ia, t.nivel_ia, t.nivel_ia_ayuda, Some(t.nivel_ia_detalle));
+                        opcion_menu(
+                            ui,
+                            p,
+                            n,
+                            Nivel::Privados,
+                            t.nivel_privados,
+                            t.nivel_privados_ayuda,
+                            Some(t.nivel_privados_detalle),
+                        );
+                        opcion_menu(ui, p, n, Nivel::Todo, t.nivel_todo, t.nivel_todo_ayuda, Some(t.nivel_todo_detalle));
+                    });
+                });
             });
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -724,7 +839,7 @@ impl App {
                 let texto = if ocupado {
                     t.trabajando.to_string()
                 } else if pendientes > 0 {
-                    t.boton(pendientes, self.privacidad)
+                    t.boton(pendientes, self.nivel != Nivel::Ia)
                 } else {
                     t.nada_que_quitar.to_string()
                 };
@@ -856,9 +971,9 @@ impl App {
                 ui.add_space(16.0);
 
                 // Qué se quita y qué se conserva (antes → después).
-                let (despues, privacidad) = match &foto.estado {
-                    Estado::Limpiada { despues, privacidad, .. } => (despues.as_deref(), *privacidad),
-                    _ => (None, self.privacidad),
+                let (despues, opciones) = match &foto.estado {
+                    Estado::Limpiada { despues, opciones, .. } => (despues.as_deref(), *opciones),
+                    _ => (None, self.opciones()),
                 };
                 let campos: Vec<Campo> = Campo::TODOS.into_iter().filter(|c| c.presente(a)).collect();
                 if !campos.is_empty() {
@@ -867,7 +982,7 @@ impl App {
                 for campo in campos {
                     let quitado = match despues {
                         Some(d) if limpiada => !campo.presente(d),
-                        _ => campo.se_quita(privacidad),
+                        _ => campo.se_quita(opciones),
                     };
                     let (estado, color) = match (limpiada, quitado) {
                         (false, true) => (t.se_quitara, p.acento),
@@ -877,7 +992,7 @@ impl App {
                     };
                     fila_cambio(ui, p, campo.etiqueta(t), &campo.valor(a, t), quitado, estado, color);
                 }
-                if a.privados.alguno() && !self.privacidad && !limpiada {
+                if a.privados.alguno() && self.nivel == Nivel::Ia && !limpiada {
                     ui.add_space(4.0);
                     ui.label(RichText::new(t.privados_nota).size(12.0).color(p.tenue));
                 }
@@ -911,11 +1026,21 @@ enum Campo {
     Camara,
     Objetivo,
     Fecha,
+    Otros,
 }
 
 impl Campo {
-    const TODOS: [Campo; 8] =
-        [Campo::C2pa, Campo::Xmp, Campo::Gps, Campo::Serie, Campo::Autor, Campo::Camara, Campo::Objetivo, Campo::Fecha];
+    const TODOS: [Campo; 9] = [
+        Campo::C2pa,
+        Campo::Xmp,
+        Campo::Gps,
+        Campo::Serie,
+        Campo::Autor,
+        Campo::Camara,
+        Campo::Objetivo,
+        Campo::Fecha,
+        Campo::Otros,
+    ];
 
     fn presente(self, a: &Analisis) -> bool {
         match self {
@@ -927,15 +1052,16 @@ impl Campo {
             Campo::Camara => a.info.camara.is_some(),
             Campo::Objetivo => a.info.objetivo.is_some(),
             Campo::Fecha => a.info.fecha.is_some(),
+            Campo::Otros => !a.metadatos.is_empty(),
         }
     }
 
     /// Si Tigrito lo quita con estas opciones.
-    fn se_quita(self, privacidad: bool) -> bool {
+    fn se_quita(self, opciones: Opciones) -> bool {
         match self {
             Campo::C2pa | Campo::Xmp => true,
-            Campo::Gps | Campo::Serie | Campo::Autor => privacidad,
-            Campo::Camara | Campo::Objetivo | Campo::Fecha => false,
+            Campo::Gps | Campo::Serie | Campo::Autor => opciones.quita_privados(),
+            Campo::Camara | Campo::Objetivo | Campo::Fecha | Campo::Otros => opciones.profunda,
         }
     }
 
@@ -949,6 +1075,7 @@ impl Campo {
             Campo::Camara => t.camara,
             Campo::Objetivo => t.objetivo,
             Campo::Fecha => t.fecha,
+            Campo::Otros => t.otros_metadatos,
         }
     }
 
@@ -963,6 +1090,7 @@ impl Campo {
             Campo::Camara => o(&a.info.camara),
             Campo::Objetivo => o(&a.info.objetivo),
             Campo::Fecha => o(&a.info.fecha),
+            Campo::Otros => a.metadatos.join(" · "),
         }
     }
 }
@@ -1062,6 +1190,26 @@ fn boton_fantasma(ui: &mut egui::Ui, p: &Paleta, texto: &str) -> egui::Response 
     ui.add(egui::Button::new(RichText::new(texto).size(13.5).color(p.suave)).frame(false))
 }
 
+/// Botón redondo de configuración, con un engranaje dibujado.
+fn boton_configuracion(ui: &mut egui::Ui, p: &Paleta, t: &Textos) -> egui::Response {
+    let (rect, respuesta) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
+    let respuesta = respuesta.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t.configuracion);
+    let pintor = ui.painter();
+    let encima = respuesta.hovered();
+    let fondo = if encima { p.superficie } else { p.fondo };
+    pintor.circle_filled(rect.center(), 15.0, fondo);
+    let color = if encima { p.texto } else { p.suave };
+    let c = rect.center();
+    for i in 0..8 {
+        let a = i as f32 * std::f32::consts::TAU / 8.0;
+        let d = vec2(a.cos(), a.sin());
+        pintor.line_segment([c + d * 5.0, c + d * 8.5], Stroke::new(2.6, color));
+    }
+    pintor.circle_filled(c, 6.0, color);
+    pintor.circle_filled(c, 2.6, fondo);
+    respuesta
+}
+
 /// Botón redondo para cambiar de tema, con un sol o una luna dibujados.
 fn boton_tema(ui: &mut egui::Ui, p: &Paleta, t: &Textos) {
     let oscuro = ui.visuals().dark_mode;
@@ -1105,28 +1253,6 @@ fn boton_progreso(ui: &mut egui::Ui, p: &Paleta, texto: &str, avance: f32) {
     let recorte = pintor.with_clip_rect(lleno);
     recorte.rect_filled(rect, radio, p.acento);
     recorte.text(rect.center(), egui::Align2::CENTER_CENTER, texto, fuente, Color32::WHITE);
-}
-
-/// Interruptor de encendido/apagado con texto.
-fn interruptor(ui: &mut egui::Ui, p: &Paleta, valor: &mut bool, texto: &str, ayuda: &str) {
-    let respuesta = ui
-        .scope_builder(UiBuilder::new().sense(Sense::click()), |ui| {
-            ui.horizontal(|ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(28.0, 16.0), Sense::hover());
-                let t = ui.ctx().animate_bool(ui.scope_id().with("interruptor"), *valor);
-                let fondo = p.linea.lerp_to_gamma(p.acento, t);
-                ui.painter().rect_filled(r, CornerRadius::same(8), fondo);
-                let x = egui::lerp(r.left() + 8.0..=r.right() - 8.0, t);
-                ui.painter().circle_filled(Pos2::new(x, r.center().y), 6.0, Color32::WHITE);
-                ui.label(RichText::new(texto).size(13.0).color(if *valor { p.texto } else { p.suave }));
-            });
-        })
-        .response
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(ayuda);
-    if respuesta.clicked() {
-        *valor = !*valor;
-    }
 }
 
 enum AccionFila {
@@ -1180,8 +1306,10 @@ fn fila(
                     t.bloques_c2pa(a.bloques_c2pa)
                 } else if a.xmp_ia {
                     t.marca_xmp.into()
-                } else {
+                } else if a.privados.alguno() {
                     t.lista_privados(a.privados)
+                } else {
+                    a.metadatos.join(" · ")
                 };
                 (Some(p.acento), texto, p.acento, None)
             }
@@ -1307,7 +1435,15 @@ fn par(ui: &mut egui::Ui, p: &Paleta, clave: &str, valor: &str) {
 }
 
 /// Opción del menú "Guardar en", con título y una línea de explicación.
-fn opcion_menu(ui: &mut egui::Ui, p: &Paleta, actual: &mut Destino, valor: Destino, titulo: &str, explicacion: &str) {
+fn opcion_menu<T: PartialEq + Copy>(
+    ui: &mut egui::Ui,
+    p: &Paleta,
+    actual: &mut T,
+    valor: T,
+    titulo: &str,
+    explicacion: &str,
+    detalle: Option<&str>,
+) {
     let elegida = *actual == valor;
     let respuesta = ui
         .scope_builder(UiBuilder::new().sense(Sense::click()), |ui| {
@@ -1331,6 +1467,13 @@ fn opcion_menu(ui: &mut egui::Ui, p: &Paleta, actual: &mut Destino, valor: Desti
                 });
         })
         .response;
+    let respuesta = match detalle {
+        Some(d) => respuesta.on_hover_ui(|ui| {
+            ui.set_max_width(300.0);
+            ui.label(RichText::new(d).size(12.5));
+        }),
+        None => respuesta,
+    };
     if respuesta.clicked() {
         *actual = valor;
         ui.close();
@@ -1344,7 +1487,19 @@ impl eframe::App for App {
             Destino::Sobrescribir => "reemplazar",
         };
         storage.set_string("destino", destino.into());
-        storage.set_string("privacidad", if self.privacidad { "1" } else { "0" }.into());
+        let nivel = match self.nivel {
+            Nivel::Ia => "ia",
+            Nivel::Privados => "privados",
+            Nivel::Todo => "todo",
+        };
+        storage.set_string("nivel", nivel.into());
+        let idioma = match self.pref_idioma {
+            PrefIdioma::Sistema => "sistema",
+            PrefIdioma::Es => "es",
+            PrefIdioma::En => "en",
+        };
+        storage.set_string("idioma", idioma.into());
+        storage.set_string("buscar_version", if self.buscar_version { "1" } else { "0" }.into());
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {

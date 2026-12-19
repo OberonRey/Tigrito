@@ -6,7 +6,7 @@
 
 **Tigrito** es una aplicación de escritorio para **Windows, macOS y Linux**, escrita en Rust, que quita de tus fotos los metadatos que hacen que Instagram (y otras redes de Meta) les pongan la etiqueta **"Información de IA"**. También puede quitar datos privados como la ubicación GPS.
 
-**[⬇ Descargar la última versión](https://github.com/OberonRey/Tigrito/releases/latest)**: sin instalación.
+**[⬇ Descargar la última versión](https://github.com/OberonRey/Tigrito/releases/latest)**: sin instalación. · **Web:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
 
 | Modo claro | Modo oscuro |
 |---|---|
@@ -30,10 +30,14 @@ Tigrito quita esas dos marcas. **No toca la imagen:** los datos de los píxeles 
 - **Historial de ediciones:** una línea de tiempo con cada edición registrada en las Content Credentials, con fecha y hora.
 - **Antes y después:** ves qué se quitará y qué se conserva (ubicación, número de serie, autor, cámara, objetivo, fecha). Después de limpiar, lo quitado aparece tachado.
 - **Miniaturas** en la lista, para reconocer tus fotos de un vistazo.
-- **Limpieza de privacidad opcional:** quita también la **ubicación GPS** (incluidas ciudad y país), los **números de serie** de la cámara y del objetivo, y el **nombre del autor**. Se conservan la fecha, la cámara, el objetivo y el copyright.
+- **Tres niveles de limpieza:**
+  - **Solo la marca de IA** (por defecto): quita las Content Credentials y la marca de IA; todo lo demás se conserva.
+  - **Marca de IA y datos privados:** quita también la **ubicación GPS** (incluidas ciudad y país), los **números de serie** de la cámara y del objetivo, y el **nombre del autor**.
+  - **Limpieza profunda:** quita **todos los metadatos** (EXIF, XMP, IPTC, comentarios, C2PA y las imágenes extra que algunos JPEG llevan al final). Solo se conservan el perfil de color (ICC) y la orientación, que son parte de cómo se ve la foto. Las fotos HDR quedan como fotos normales.
 - **Ventana limpia y moderna**, con barra de título propia y la tipografía [Manrope](https://github.com/googlefonts/manrope).
 - **Modo claro y oscuro**, que se recuerda entre sesiones.
-- **Aviso de versión nueva:** si hay una versión más reciente en GitHub, aparece un enlace discreto arriba.
+- **Aviso de versión nueva:** si hay una versión más reciente en GitHub, aparece un enlace discreto arriba. Se puede desactivar en la configuración.
+- **Configuración** (icono de engranaje): idioma de la interfaz (automático, español o inglés) y el aviso de versión nueva.
 - Recuerda dónde guardar y si la limpieza de privacidad está activada.
 
 ## Uso
@@ -44,7 +48,7 @@ Tigrito quita esas dos marcas. **No toca la imagen:** los datos de los píxeles 
 4. Elige dónde guardar (**Guardar en**):
    - **Subcarpeta «sin-ia»** (recomendado): los originales no se tocan.
    - **Reemplazar originales.**
-5. Activa **Quitar también GPS, n.º de serie y autor** si quieres.
+5. Elige qué quitar (**Quitar**). Pasa el ratón por cada opción para ver qué hace.
 6. Pulsa **Quitar marca** / **Limpiar**.
 
 Solo se guardan las fotos que tenían algo que quitar. Al agregar una carpeta no se revisan sus subcarpetas.
@@ -72,7 +76,7 @@ En HEIC/AVIF los datos se referencian por posición, así que no se mueve nada: 
 
 Después de limpiar, Tigrito verifica el resultado: lo vuelve a analizar, comprueba que no queda nada y que los datos de imagen son idénticos. Si algo no cuadra, no guarda nada. Escribe primero un archivo temporal y lo renombra al final, para que una foto nunca quede a medias.
 
-El aviso de versión nueva hace una sola consulta a la API de GitHub al abrir la app. Ningún dato de tus fotos sale de tu computador.
+El aviso de versión nueva hace una sola consulta a la API de GitHub al abrir la app (se puede desactivar en la configuración). Ningún dato de tus fotos sale de tu computador.
 
 ## Código
 
@@ -114,6 +118,19 @@ TIGRITO_FOTOS=/ruta/a/fotos cargo test --release -- --ignored --nocapture
 - Quita las marcas que se leen en los metadatos. Meta también puede usar otros métodos para detectar contenido generado por IA.
 - Si vuelves a exportar la foto desde Photoshop con Content Credentials activadas, la marca vuelve a aparecer.
 - Úsalo con responsabilidad: está pensado para fotos reales con retoques pequeños, no para hacer pasar imágenes generadas por IA como fotos reales.
+
+## Política de privacidad
+
+Tigrito funciona entero en tu computador: tus fotos y sus datos nunca salen de él. La única conexión a internet es el aviso opcional de versión nueva, que al abrir la app hace una sola consulta a la API de GitHub (`api.github.com`) para leer el número de la última versión. No envía ningún dato tuyo ni de tus fotos, y se puede desactivar en **Configuración → Avisar de versiones nuevas**.
+
+## Política de firma de código
+
+Las versiones para Windows se firman mediante el programa de código abierto de [SignPath Foundation](https://signpath.org/) (solicitud en curso): *firma de código gratuita proporcionada por [SignPath.io](https://about.signpath.io/), certificado de [SignPath Foundation](https://signpath.org/)*.
+
+- **Autores y revisores:** [Nicolas Matias Fuentes Hernandez](https://github.com/OberonRey)
+- **Aprobadores:** [Nicolas Matias Fuentes Hernandez](https://github.com/OberonRey)
+- Cada versión la compila GitHub Actions a partir del código público de este repositorio, y cada solicitud de firma se aprueba a mano.
+- Solo se firma el ejecutable de Tigrito.
 
 ## Licencia
 

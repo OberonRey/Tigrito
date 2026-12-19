@@ -136,6 +136,9 @@ pub struct Analisis {
     pub xmp_ia: bool,
     pub privados: Privados,
     pub info: Info,
+    /// Otros metadatos que se pueden quitar con la limpieza profunda
+    /// (por ejemplo "EXIF", "XMP", "IPTC").
+    pub metadatos: Vec<&'static str>,
 }
 
 impl Analisis {
@@ -145,7 +148,9 @@ impl Analisis {
 
     /// ¿Hay algo que quitar con estas opciones?
     pub fn necesita_limpieza(&self, opciones: Opciones) -> bool {
-        self.tiene_marca() || (opciones.privacidad && self.privados.alguno())
+        self.tiene_marca()
+            || (opciones.quita_privados() && self.privados.alguno())
+            || (opciones.profunda && !self.metadatos.is_empty())
     }
 }
 
@@ -153,6 +158,15 @@ impl Analisis {
 pub struct Opciones {
     /// Quitar también GPS, números de serie y autor.
     pub privacidad: bool,
+    /// Quitar todos los metadatos. Se conservan el perfil de color (ICC) y la
+    /// orientación, que forman parte de cómo se ve la foto.
+    pub profunda: bool,
+}
+
+impl Opciones {
+    pub fn quita_privados(&self) -> bool {
+        self.privacidad || self.profunda
+    }
 }
 
 /// Lo que cada formato extrae para analizar.
@@ -162,6 +176,16 @@ struct Partes {
     c2pa: Vec<u8>,
     xmp: Vec<Vec<u8>>,
     exif: Option<Vec<u8>>,
+    /// Tipos de metadatos presentes, además del C2PA.
+    metadatos: Vec<&'static str>,
+}
+
+impl Partes {
+    fn anotar(&mut self, tipo: &'static str) {
+        if !self.metadatos.contains(&tipo) {
+            self.metadatos.push(tipo);
+        }
+    }
 }
 
 fn contiene(pajar: &[u8], aguja: &[u8]) -> bool {
@@ -196,6 +220,7 @@ pub fn analizar(datos: &[u8]) -> Result<Analisis, Error> {
         bloques_c2pa: p.bloques_c2pa,
         xmp_ia: p.xmp.iter().any(|x| xmp::tiene_ia(x)),
         privados,
+        metadatos: p.metadatos,
         info: Info {
             camara: descripcion.camara,
             objetivo: descripcion.objetivo,
@@ -228,11 +253,15 @@ pub fn limpiar(datos: &[u8], opciones: Opciones) -> Result<(Vec<u8>, Analisis), 
     if !antes.necesita_limpieza(opciones) {
         return Ok((datos.to_vec(), antes));
     }
-    let salida = match antes.formato {
-        Formato::Jpeg => jpeg::limpiar(datos, opciones)?,
-        Formato::Png => png::limpiar(datos, opciones)?,
-        Formato::Webp => webp::limpiar(datos, opciones)?,
-        Formato::Heif => heif::limpiar(datos, opciones)?,
+    let salida = match (antes.formato, opciones.profunda) {
+        (Formato::Jpeg, false) => jpeg::limpiar(datos, opciones)?,
+        (Formato::Png, false) => png::limpiar(datos, opciones)?,
+        (Formato::Webp, false) => webp::limpiar(datos, opciones)?,
+        (Formato::Heif, false) => heif::limpiar(datos, opciones)?,
+        (Formato::Jpeg, true) => jpeg::limpiar_todo(datos)?,
+        (Formato::Png, true) => png::limpiar_todo(datos)?,
+        (Formato::Webp, true) => webp::limpiar_todo(datos)?,
+        (Formato::Heif, true) => heif::limpiar_todo(datos)?,
     };
     let despues = analizar(&salida)?;
     if despues.necesita_limpieza(opciones) {
@@ -314,7 +343,7 @@ mod tests {
     #[ignore]
     fn fotos_reales() {
         let carpeta = std::env::var("TIGRITO_FOTOS").expect("falta TIGRITO_FOTOS");
-        let opciones = Opciones { privacidad: true };
+        let opciones = Opciones { privacidad: true, profunda: std::env::var("TIGRITO_PROFUNDA").is_ok() };
         for entrada in fs::read_dir(carpeta).unwrap() {
             let ruta = entrada.unwrap().path();
             if !ruta.is_file() {

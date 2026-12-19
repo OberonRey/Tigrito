@@ -6,7 +6,7 @@
 
 **Tigrito** is a small desktop app for **Windows, macOS and Linux**, written in Rust, that removes the metadata that makes Instagram (and other Meta apps) show the **"AI info"** label on your photos. It can also remove private data such as your GPS location.
 
-**[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)**: no installation needed.
+**[⬇ Download the latest version](https://github.com/OberonRey/Tigrito/releases/latest)**: no installation needed. · **Website:** [oberonrey.github.io/Tigrito](https://oberonrey.github.io/Tigrito/)
 
 | Light mode | Dark mode |
 |---|---|
@@ -30,10 +30,14 @@ Tigrito removes both. **The image itself is untouched:** the pixel data is copie
 - **Edit history:** a timeline of every edit recorded in the Content Credentials, with date and time.
 - **Before and after:** see what will be removed and what is kept (location, serial number, author, camera, lens, date). After cleaning, removed data is shown struck through.
 - **Thumbnails** in the list, so you can recognize your photos at a glance.
-- **Optional privacy cleanup:** also removes the **GPS location** (including city and country), the camera and lens **serial numbers**, and the **author's name**. Date, camera, lens and copyright are kept.
+- **Three cleanup levels:**
+  - **Only the AI mark** (default): removes the Content Credentials and the AI mark; everything else is kept.
+  - **AI mark and private data:** also removes the **GPS location** (including city and country), the camera and lens **serial numbers**, and the **author's name**.
+  - **Deep clean:** removes **all metadata** (EXIF, XMP, IPTC, comments, C2PA and extra images at the end of some JPEGs). Only the color profile (ICC) and orientation are kept, since they are part of how the photo looks. HDR photos become standard photos.
 - **Clean, modern window** with its own title bar and the [Manrope](https://github.com/googlefonts/manrope) typeface.
 - **Light and dark mode**, remembered between sessions.
-- **Update notice:** if there is a newer version on GitHub, a discreet link shows up in the header.
+- **Update notice:** if there is a newer version on GitHub, a discreet link shows up in the header. You can turn it off in Settings.
+- **Settings** (gear icon): interface language (automatic, Spanish or English) and the update notice.
 - Remembers where to save and whether privacy cleanup is on.
 
 ## Usage
@@ -44,7 +48,7 @@ Tigrito removes both. **The image itself is untouched:** the pixel data is copie
 4. Choose where to save (**Save to**):
    - **"no-ai" subfolder** (recommended): your originals are not modified.
    - **Replace originals.**
-5. Turn on **Also remove GPS, serial no. and author** if you want.
+5. Choose what to remove (**Remove**). Hover over each option to see what it does.
 6. Click **Remove mark** / **Clean**.
 
 Only photos that had something to remove are saved. Adding a folder does not include its subfolders.
@@ -72,7 +76,7 @@ In HEIC/AVIF, data is referenced by absolute position, so nothing is moved: the 
 
 After cleaning, Tigrito checks the result: it re-analyzes it, makes sure nothing is left and that the image data is identical. If anything is off, nothing is saved. It writes a temporary file first and renames it at the end, so a photo is never left half-written.
 
-The update check sends a single request to the GitHub API at startup. No data about your photos ever leaves your computer.
+The update check sends a single request to the GitHub API at startup (it can be turned off in Settings). No data about your photos ever leaves your computer.
 
 ## Code
 
@@ -114,6 +118,19 @@ TIGRITO_FOTOS=/path/to/photos cargo test --release -- --ignored --nocapture
 - It removes the marks stored in the metadata. Meta may also use other methods to detect AI-generated content.
 - If you export the photo again from Photoshop with Content Credentials enabled, the mark comes back.
 - Use it responsibly: it is meant for real photos with small retouches, not for passing off AI-generated images as real photographs.
+
+## Privacy policy
+
+Tigrito works entirely on your computer: your photos and their data never leave it. The only network connection is the optional update check, which sends one request to the GitHub API (`api.github.com`) at startup to read the latest version number. It sends no data about you or your photos, and you can turn it off in **Settings → Notify about new versions**.
+
+## Code signing policy
+
+Windows releases are signed through the [SignPath Foundation](https://signpath.org/) open-source program (application in progress): *free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)*.
+
+- **Committers and reviewers:** [Nicolas Matias Fuentes Hernandez](https://github.com/OberonRey)
+- **Approvers:** [Nicolas Matias Fuentes Hernandez](https://github.com/OberonRey)
+- Every release is built by GitHub Actions from the public source code in this repository, and each signing request is approved manually.
+- Only Tigrito's own executable is signed.
 
 ## License
 
