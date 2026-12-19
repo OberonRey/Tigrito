@@ -120,6 +120,26 @@ pub struct Descripcion {
     pub camara: Option<String>,
     pub objetivo: Option<String>,
     pub fecha: Option<String>,
+    /// Coordenadas, por ejemplo "-33.0333, -71.6167".
+    pub gps: Option<String>,
+    pub serie: Option<String>,
+    pub autor: Option<String>,
+}
+
+impl Tiff<'_> {
+    /// Grados decimales a partir de 3 racionales (grados, minutos, segundos).
+    fn coordenada(&self, ifd: usize, tag: u16, tag_ref: u16) -> Option<f64> {
+        let e = self.entradas(ifd)?.into_iter().find(|e| e.tag == tag && e.tipo == 5 && e.cuenta >= 3)?;
+        let r = self.valor(&e)?;
+        let racional = |i: usize| -> Option<f64> {
+            let num = self.u32(r.start + i * 8)? as f64;
+            let den = self.u32(r.start + i * 8 + 4)? as f64;
+            Some(if den == 0.0 { 0.0 } else { num / den })
+        };
+        let grados = racional(0)? + racional(1)? / 60.0 + racional(2)? / 3600.0;
+        let negativo = matches!(self.texto(ifd, tag_ref).as_deref(), Some("S") | Some("W"));
+        Some(if negativo { -grados } else { grados })
+    }
 }
 
 pub fn descripcion(tiff: &[u8]) -> Descripcion {
@@ -140,7 +160,17 @@ pub fn descripcion(tiff: &[u8]) -> Descripcion {
         let f = f.replacen(':', "-", 2);
         f.get(..16).map(str::to_string).unwrap_or(f)
     });
-    Descripcion { camara, objetivo, fecha }
+    let gps = t.sub_ifd(ifd0, GPS_IFD).and_then(|g| {
+        let lat = t.coordenada(g, GPS_LATITUD, 0x0001)?;
+        let lon = t.coordenada(g, GPS_LONGITUD, 0x0003)?;
+        Some(format!("{lat:.4}, {lon:.4}"))
+    });
+    let serie = exif.and_then(|e| t.texto(e, SERIE_CUERPO).or_else(|| t.texto(e, SERIE_OBJETIVO)));
+    let autor = AUTOR_IFD0
+        .iter()
+        .find_map(|&tag| t.texto(ifd0, tag))
+        .or_else(|| exif.and_then(|e| t.texto(e, DUENO)));
+    Descripcion { camara, objetivo, fecha, gps, serie, autor }
 }
 
 /// Orientación EXIF (1 = normal, 3 = 180°, 6 = 90° horario, 8 = 90° antihorario).
@@ -278,6 +308,9 @@ pub(crate) mod tests {
         let d = descripcion(&t);
         assert_eq!(d.camara.as_deref(), Some("SONY ILCE-7RM4"));
         assert_eq!(d.fecha.as_deref(), Some("2026-12-05 19:07"));
+        assert_eq!(d.gps, None); // el TIFF de prueba solo tiene latitud
+        assert_eq!(d.serie.as_deref(), Some("5012345"));
+        assert_eq!(d.autor.as_deref(), Some("Nicolas"));
         assert_eq!(privados(&t), Privados { gps: true, serie: true, autor: true });
     }
 

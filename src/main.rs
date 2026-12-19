@@ -7,7 +7,7 @@ mod textos;
 mod vista;
 
 use eframe::egui::{
-    self, Align, Color32, CornerRadius, Layout, Margin, Pos2, Rect, RichText, Sense, Shape, Stroke,
+    self, Align, Color32, CornerRadius, Layout, Margin, Pos2, Rect, RichText, Sense, Stroke,
     Theme, UiBuilder, Visuals, vec2,
 };
 use limpieza::{Analisis, Destino, EXTENSIONES, Opciones};
@@ -41,8 +41,8 @@ const OSCURA: Paleta = Paleta {
     superficie: Color32::from_rgb(29, 29, 33),
     linea: Color32::from_rgb(52, 52, 58),
     texto: Color32::from_rgb(237, 237, 240),
-    suave: Color32::from_rgb(160, 160, 168),
-    tenue: Color32::from_rgb(100, 100, 108),
+    suave: Color32::from_rgb(172, 172, 180),
+    tenue: Color32::from_rgb(132, 132, 140),
     acento: Color32::from_rgb(249, 115, 22),
     ok: Color32::from_rgb(74, 222, 128),
     error: Color32::from_rgb(248, 113, 113),
@@ -54,8 +54,8 @@ const CLARA: Paleta = Paleta {
     superficie: Color32::from_rgb(240, 239, 237),
     linea: Color32::from_rgb(222, 220, 217),
     texto: Color32::from_rgb(28, 25, 23),
-    suave: Color32::from_rgb(110, 104, 99),
-    tenue: Color32::from_rgb(165, 159, 154),
+    suave: Color32::from_rgb(92, 86, 82),
+    tenue: Color32::from_rgb(128, 122, 117),
     acento: Color32::from_rgb(234, 98, 10),
     ok: Color32::from_rgb(22, 150, 70),
     error: Color32::from_rgb(210, 40, 40),
@@ -104,6 +104,22 @@ fn visuales(p: &Paleta, oscuro: bool) -> Visuals {
     v
 }
 
+/// Manrope (fuente variable, licencia OFL) para todo el texto.
+fn aplicar_fuentes(ctx: &egui::Context) {
+    let mut fuentes = egui::FontDefinitions::default();
+    let datos = egui::FontData::from_static(include_bytes!("../assets/fuentes/Manrope-Variable.ttf")).tweak(
+        egui::FontTweak { coords: egui::epaint::text::VariationCoords::new([("wght", 500.0)]), ..Default::default() },
+    );
+    fuentes.font_data.insert("Manrope".into(), std::sync::Arc::new(datos));
+    fuentes.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "Manrope".into());
+    ctx.set_fonts(fuentes);
+}
+
+/// Grosor de la fuente variable (400 normal, 600 seminegrita, 700 negrita).
+fn peso(texto: RichText, grosor: f32) -> RichText {
+    texto.variation("wght", grosor)
+}
+
 fn aplicar_temas(ctx: &egui::Context) {
     ctx.set_visuals_of(Theme::Dark, visuales(&OSCURA, true));
     ctx.set_visuals_of(Theme::Light, visuales(&CLARA, false));
@@ -117,11 +133,18 @@ fn aplicar_temas(ctx: &egui::Context) {
 }
 
 fn main() -> eframe::Result {
-    let mut viewport = egui::ViewportBuilder::default()
+    let viewport = egui::ViewportBuilder::default()
         .with_title("Tigrito")
         .with_inner_size([900.0, 620.0])
         .with_min_inner_size([600.0, 460.0])
         .with_drag_and_drop(true);
+    // Barra de título propia: en Windows y Linux se quita el marco del sistema;
+    // en macOS se mantienen los botones de colores sobre el contenido.
+    #[cfg(target_os = "macos")]
+    let viewport = viewport.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false);
+    #[cfg(not(target_os = "macos"))]
+    let viewport = viewport.with_decorations(false);
+    let mut viewport = viewport;
     if let Ok(icono) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icono-256.png")) {
         viewport = viewport.with_icon(icono);
     }
@@ -137,6 +160,7 @@ fn main() -> eframe::Result {
             // El tema elegido se recuerda entre sesiones; la primera vez se
             // sigue el del sistema.
             aplicar_temas(&cc.egui_ctx);
+            aplicar_fuentes(&cc.egui_ctx);
             let mut app = App::new(Idioma::del_sistema().textos(), &cc.egui_ctx);
             if let Some(s) = cc.storage {
                 app.destino = match s.get_string("destino").as_deref() {
@@ -158,9 +182,15 @@ fn main() -> eframe::Result {
 #[derive(Debug, Clone)]
 enum Estado {
     Analizando,
-    Analizada(Analisis),
+    Analizada(Box<Analisis>),
     Limpiando,
-    Limpiada { antes: Analisis, ruta: PathBuf },
+    Limpiada {
+        antes: Box<Analisis>,
+        /// Análisis del archivo ya limpio (para comparar antes y después).
+        despues: Option<Box<Analisis>>,
+        privacidad: bool,
+        ruta: PathBuf,
+    },
     Error(String),
 }
 
@@ -175,6 +205,13 @@ struct Foto {
 enum Trabajo {
     Analizar,
     Limpiar(Destino, Opciones),
+}
+
+/// Para qué es una miniatura: la fila de la lista o el panel de detalles.
+#[derive(Clone, Copy)]
+enum Uso {
+    Fila,
+    Detalle,
 }
 
 enum Vista {
@@ -193,11 +230,20 @@ struct App {
     rx: Receiver<(u64, Estado)>,
     /// Última carpeta donde se guardaron fotos (modo subcarpeta).
     ultima_carpeta: Option<PathBuf>,
+    /// Cuántas fotos tiene la limpieza en curso (para la barra de progreso).
+    lote: usize,
     /// Foto abierta en el panel de detalles.
     seleccion: Option<u64>,
     vistas: HashMap<u64, Vista>,
-    tx_vista: Sender<(u64, Option<vista::Miniatura>)>,
-    rx_vista: Receiver<(u64, Option<vista::Miniatura>)>,
+    /// Miniaturas pequeñas de la lista.
+    miniaturas: HashMap<u64, Vista>,
+    tx_vista: Sender<(u64, Uso, Option<vista::Miniatura>)>,
+    rx_vista: Receiver<(u64, Uso, Option<vista::Miniatura>)>,
+    /// Mostrar el historial C2PA completo en el panel de detalles.
+    historial_completo: bool,
+    /// El puntero está en un borde de la ventana (para redimensionar).
+    en_borde: bool,
+    icono: egui::TextureHandle,
     nueva: Option<actualizacion::Nueva>,
     rx_nueva: Receiver<Option<actualizacion::Nueva>>,
 }
@@ -256,8 +302,13 @@ impl App {
             tx,
             rx,
             ultima_carpeta: None,
+            lote: 0,
             seleccion: None,
             vistas: HashMap::new(),
+            miniaturas: HashMap::new(),
+            historial_completo: false,
+            en_borde: false,
+            icono: cargar_icono(ctx),
             tx_vista,
             rx_vista,
             nueva: None,
@@ -309,6 +360,17 @@ impl App {
             let bytes = std::fs::metadata(&ruta).map(|m| m.len()).unwrap_or(0);
             self.fotos.push(Foto { id, ruta, nombre, bytes, estado });
         }
+        // Miniaturas de la lista, en otro hilo y una a una.
+        let (tx, c) = (self.tx_vista.clone(), ctx.clone());
+        let para_miniaturas = trabajo.clone();
+        thread::spawn(move || {
+            for (id, ruta) in para_miniaturas {
+                if tx.send((id, Uso::Fila, vista::miniatura(&ruta, 96))).is_err() {
+                    return;
+                }
+                c.request_repaint();
+            }
+        });
         self.lanzar(trabajo, Trabajo::Analizar, ctx);
     }
 
@@ -324,12 +386,17 @@ impl App {
             for (id, ruta) in lista {
                 let estado = match trabajo {
                     Trabajo::Analizar => match limpieza::analizar_archivo(&ruta) {
-                        Ok(a) => Estado::Analizada(a),
+                        Ok(a) => Estado::Analizada(Box::new(a)),
                         Err(e) => Estado::Error(t.error(&e)),
                     },
                     Trabajo::Limpiar(destino, opciones) => {
                         match limpieza::limpiar_archivo(&ruta, destino, t.subcarpeta, opciones) {
-                            Ok((antes, ruta)) => Estado::Limpiada { antes, ruta },
+                            Ok((antes, ruta)) => Estado::Limpiada {
+                                antes: Box::new(antes),
+                                despues: limpieza::analizar_archivo(&ruta).ok().map(Box::new),
+                                privacidad: opciones.privacidad,
+                                ruta,
+                            },
                             Err(e) => Estado::Error(t.error(&e)),
                         }
                     }
@@ -351,6 +418,7 @@ impl App {
                 foto.estado = Estado::Limpiando;
             }
         }
+        self.lote = lista.len();
         self.lanzar(lista, Trabajo::Limpiar(self.destino, opciones), ctx);
     }
 
@@ -376,16 +444,23 @@ impl App {
                 foto.estado = estado;
             }
         }
-        while let Ok((id, miniatura)) = self.rx_vista.try_recv() {
+        while let Ok((id, uso, miniatura)) = self.rx_vista.try_recv() {
+            let nombre = match uso {
+                Uso::Fila => format!("fila-{id}"),
+                Uso::Detalle => format!("vista-{id}"),
+            };
             let vista = match miniatura {
                 Some(m) => Vista::Lista {
-                    textura: ctx.load_texture(format!("vista-{id}"), m.imagen, Default::default()),
+                    textura: ctx.load_texture(nombre, m.imagen, Default::default()),
                     ancho: m.ancho,
                     alto: m.alto,
                 },
                 None => Vista::Sin,
             };
-            self.vistas.insert(id, vista);
+            match uso {
+                Uso::Fila => self.miniaturas.insert(id, vista),
+                Uso::Detalle => self.vistas.insert(id, vista),
+            };
         }
         if let Ok(nueva) = self.rx_nueva.try_recv() {
             self.nueva = nueva;
@@ -394,6 +469,7 @@ impl App {
 
     fn seleccionar(&mut self, id: u64, ctx: &egui::Context) {
         self.seleccion = Some(id);
+        self.historial_completo = false;
         if self.vistas.contains_key(&id) {
             return;
         }
@@ -401,7 +477,7 @@ impl App {
         self.vistas.insert(id, Vista::Cargando);
         let (ruta, tx, ctx) = (foto.ruta.clone(), self.tx_vista.clone(), ctx.clone());
         thread::spawn(move || {
-            let _ = tx.send((id, vista::miniatura(&ruta, 640)));
+            let _ = tx.send((id, Uso::Detalle, vista::miniatura(&ruta, 640)));
             ctx.request_repaint();
         });
     }
@@ -409,6 +485,7 @@ impl App {
     fn quitar(&mut self, id: u64) {
         self.fotos.retain(|f| f.id != id);
         self.vistas.remove(&id);
+        self.miniaturas.remove(&id);
         if self.seleccion == Some(id) {
             self.seleccion = None;
         }
@@ -432,12 +509,32 @@ impl App {
 
     fn cabecera(&mut self, ui: &mut egui::Ui) {
         let (p, t) = (paleta(ui), self.t);
+        // Toda la cabecera sirve para mover la ventana (doble clic: maximizar).
+        // Se crea primero para que los botones queden por encima.
+        let zona = ui.max_rect().expand2(vec2(28.0, 14.0));
+        let arrastre = ui.interact(zona, egui::Id::unique("arrastrar-ventana"), Sense::click_and_drag());
+        if arrastre.drag_started_by(egui::PointerButton::Primary) && !self.en_borde {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+        }
+        if arrastre.double_clicked() {
+            let maximizada = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!maximizada));
+        }
+
         ui.horizontal(|ui| {
-            marca(ui, p, 3, vec2(4.0, 16.0));
+            // En macOS se deja sitio para los botones de colores.
+            #[cfg(target_os = "macos")]
+            ui.add_space(64.0);
+            ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(self.icono.id(), vec2(26.0, 26.0))));
             ui.add_space(2.0);
-            ui.label(RichText::new("Tigrito").size(17.0).strong().color(p.texto));
+            ui.label(peso(RichText::new("Tigrito").size(17.0).color(p.texto), 750.0));
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                #[cfg(not(target_os = "macos"))]
+                {
+                    controles_ventana(ui, p);
+                    ui.add_space(6.0);
+                }
                 ui.spacing_mut().item_spacing.x = 14.0;
                 boton_tema(ui, p, t);
                 if boton_fantasma(ui, p, t.agregar_carpeta).clicked() {
@@ -462,9 +559,9 @@ impl App {
         let (p, t) = (paleta(ui), self.t);
         ui.vertical_centered(|ui| {
             ui.add_space((ui.available_height() / 2.0 - 110.0).max(20.0));
-            marca(ui, p, 5, vec2(9.0, 46.0));
-            ui.add_space(22.0);
-            ui.label(RichText::new(t.vacio_titulo).size(26.0).color(p.texto));
+            ui.add(egui::Image::from_texture(egui::load::SizedTexture::new(self.icono.id(), vec2(96.0, 96.0))));
+            ui.add_space(18.0);
+            ui.label(peso(RichText::new(t.vacio_titulo).size(26.0).color(p.texto), 650.0));
             ui.add_space(6.0);
             ui.label(RichText::new(t.vacio_ayuda).size(14.0).color(p.suave));
             ui.add_space(26.0);
@@ -472,7 +569,7 @@ impl App {
         });
     }
 
-    /// Titular grande, explicación y la barra de rayas (una raya por foto).
+    /// Titular grande y explicación.
     fn resumen(&mut self, ui: &mut egui::Ui) {
         let (p, t) = (paleta(ui), self.t);
         let total = self.fotos.len();
@@ -516,7 +613,7 @@ impl App {
         }
 
         ui.add_space(10.0);
-        ui.add(egui::Label::new(RichText::new(titulo).size(27.0).color(p.texto)).truncate());
+        ui.add(egui::Label::new(peso(RichText::new(titulo).size(27.0).color(p.texto), 650.0)).truncate());
         ui.add_space(2.0);
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(detalle).size(13.5).color(p.suave));
@@ -529,62 +626,11 @@ impl App {
                 abrir(carpeta.as_os_str());
             }
         });
-        ui.add_space(18.0);
-        self.rayas(ui, p);
-    }
-
-    /// Una raya inclinada por foto: naranja si hay algo que quitar, verde al limpiarla.
-    fn rayas(&self, ui: &mut egui::Ui, p: &Paleta) {
-        let n = self.fotos.len().max(1);
-        let (rect, respuesta) = ui.allocate_exact_size(vec2(ui.available_width(), 14.0), Sense::hover());
-        let separacion = if n > 60 { 1.0 } else { 3.0 };
-        let inclinacion = 5.0;
-        // La inclinación se descuenta para que la última raya no se salga del borde.
-        let ancho = ((rect.width() - inclinacion - separacion * (n as f32 - 1.0)) / n as f32).max(0.5);
-        let tiempo = ui.input(|i| i.time) as f32;
-        let mut animando = false;
-
-        for (i, foto) in self.fotos.iter().enumerate() {
-            let x = rect.left() + i as f32 * (ancho + separacion);
-            // Transición suave de naranja a verde al limpiar.
-            let hecho = ui.ctx().animate_value_with_time(
-                egui::Id::unique(("raya", foto.id)),
-                if matches!(foto.estado, Estado::Limpiada { .. }) { 1.0 } else { 0.0 },
-                0.6,
-            );
-            let latido = 0.55 + 0.45 * (tiempo * 4.0 - i as f32 * 0.35).sin();
-            let color = match &foto.estado {
-                Estado::Analizando => {
-                    animando = true;
-                    p.tenue.gamma_multiply(latido)
-                }
-                Estado::Limpiando => {
-                    animando = true;
-                    p.acento.gamma_multiply(latido)
-                }
-                e @ Estado::Analizada(_) if self.pendiente(e) => p.acento,
-                Estado::Analizada(_) => p.linea,
-                Estado::Limpiada { .. } => p.acento.lerp_to_gamma(p.ok, hecho),
-                Estado::Error(_) => p.error,
-            };
-            let r = Rect::from_min_size(Pos2::new(x, rect.top()), vec2(ancho, rect.height()));
-            raya(ui.painter(), r, inclinacion, color);
-        }
-        if animando {
-            ui.ctx().request_repaint();
-        }
-
-        if let Some(pos) = respuesta.hover_pos() {
-            let i = ((pos.x - rect.left()) / (ancho + separacion)) as usize;
-            if let Some(foto) = self.fotos.get(i) {
-                respuesta.on_hover_text_at_pointer(&foto.nombre);
-            }
-        }
     }
 
     fn lista(&mut self, ui: &mut egui::Ui) {
         let (p, t) = (paleta(ui), self.t);
-        ui.add_space(24.0);
+        ui.add_space(22.0);
         ui.horizontal(|ui| {
             ui.label(RichText::new(t.fotos(self.fotos.len())).size(12.5).color(p.tenue));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -597,6 +643,7 @@ impl App {
                 if vaciar.clicked() {
                     self.fotos.clear();
                     self.vistas.clear();
+                    self.miniaturas.clear();
                     self.seleccion = None;
                     self.ultima_carpeta = None;
                 }
@@ -610,7 +657,8 @@ impl App {
             for foto in &self.fotos {
                 let pendiente = self.pendiente(&foto.estado);
                 let elegida = self.seleccion == Some(foto.id);
-                if let Some(a) = fila(ui, p, t, foto, pendiente, elegida) {
+                let miniatura = self.miniaturas.get(&foto.id);
+                if let Some(a) = fila(ui, p, t, foto, miniatura, pendiente, elegida) {
                     accion = Some((foto.id, a));
                 }
             }
@@ -666,6 +714,12 @@ impl App {
             });
 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let limpiando = self.contar(|e| matches!(e, Estado::Limpiando));
+                if limpiando > 0 && self.lote > 0 {
+                    let hechas = self.lote.saturating_sub(limpiando);
+                    boton_progreso(ui, p, &t.progreso(hechas, self.lote), hechas as f32 / self.lote as f32);
+                    return;
+                }
                 let activo = pendientes > 0 && !ocupado;
                 let texto = if ocupado {
                     t.trabajando.to_string()
@@ -675,7 +729,7 @@ impl App {
                     t.nada_que_quitar.to_string()
                 };
                 let boton = egui::Button::new(
-                    RichText::new(texto).size(14.5).color(if activo { Color32::WHITE } else { p.tenue }),
+                    peso(RichText::new(texto).size(14.5), 650.0).color(if activo { Color32::WHITE } else { p.tenue }),
                 )
                 .fill(if activo { p.acento } else { p.superficie })
                 .corner_radius(CornerRadius::same(10))
@@ -692,6 +746,7 @@ impl App {
         let (p, t) = (paleta(ui), self.t);
         let Some(foto) = self.fotos.iter().find(|f| f.id == id) else { return };
         let mut cerrar = false;
+        let mut ver_todo = false;
 
         ui.horizontal(|ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -703,7 +758,7 @@ impl App {
                     cerrar = true;
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    ui.add(egui::Label::new(RichText::new(&foto.nombre).size(14.5).color(p.texto)).truncate());
+                    ui.add(egui::Label::new(peso(RichText::new(&foto.nombre).size(14.5).color(p.texto), 650.0)).truncate());
                 });
             });
         });
@@ -738,8 +793,8 @@ impl App {
             ui.add_space(14.0);
 
             let analisis = match &foto.estado {
-                Estado::Analizada(a) => Some(a),
-                Estado::Limpiada { antes, .. } => Some(antes),
+                Estado::Analizada(a) => Some(a.as_ref()),
+                Estado::Limpiada { antes, .. } => Some(antes.as_ref()),
                 _ => None,
             };
             let limpiada = matches!(foto.estado, Estado::Limpiada { .. });
@@ -750,6 +805,14 @@ impl App {
             }
 
             if let Some(a) = analisis {
+                // Formato, tamaño y dimensiones, debajo de la vista previa.
+                let mut formato = format!("{} · {}", a.formato.nombre(), t.tamano_archivo(foto.bytes));
+                if let Some((w, h)) = dimensiones {
+                    formato.push_str(&format!(" · {w} × {h}"));
+                }
+                ui.label(RichText::new(formato).size(12.0).color(p.tenue));
+                ui.add_space(16.0);
+
                 // Marca de IA
                 seccion(ui, p, t.seccion_ia, limpiada && a.tiene_marca());
                 if a.bloques_c2pa > 0 {
@@ -771,36 +834,52 @@ impl App {
                 if !a.tiene_marca() {
                     texto_linea(ui, p.suave, t.sin_marca_ia);
                 }
-                ui.add_space(14.0);
 
-                // Datos privados
-                let quitados = limpiada && self.privacidad && a.privados.alguno();
-                seccion(ui, p, t.seccion_privados, quitados);
-                let si_no = |v: bool| if v { t.si } else { t.no };
-                par(ui, p, t.ubicacion_gps, si_no(a.privados.gps));
-                par(ui, p, t.numero_serie, si_no(a.privados.serie));
-                par(ui, p, t.autor, si_no(a.privados.autor));
+                // Historial de ediciones del C2PA ("abrir" no aporta nada).
+                let historial: Vec<&limpieza::Accion> =
+                    a.info.c2pa.historial.iter().filter(|x| x.accion != "c2pa.opened").collect();
+                if !historial.is_empty() {
+                    ui.add_space(16.0);
+                    seccion(ui, p, t.historial, false);
+                    let limite = if self.historial_completo { historial.len() } else { historial.len().min(5) };
+                    for (i, accion) in historial.iter().take(limite).enumerate() {
+                        let que = accion.herramienta.clone().unwrap_or_else(|| t.accion(&accion.accion));
+                        let cuando = accion.cuando.as_deref().unwrap_or("—");
+                        linea_tiempo(ui, p, cuando, &que, i == 0, i + 1 == limite);
+                    }
+                    if historial.len() > limite
+                        && ui.link(RichText::new(t.mas(historial.len() - limite)).size(12.5)).clicked()
+                    {
+                        ver_todo = true;
+                    }
+                }
+                ui.add_space(16.0);
+
+                // Qué se quita y qué se conserva (antes → después).
+                let (despues, privacidad) = match &foto.estado {
+                    Estado::Limpiada { despues, privacidad, .. } => (despues.as_deref(), *privacidad),
+                    _ => (None, self.privacidad),
+                };
+                let campos: Vec<Campo> = Campo::TODOS.into_iter().filter(|c| c.presente(a)).collect();
+                if !campos.is_empty() {
+                    seccion(ui, p, if limpiada { t.seccion_cambios } else { t.seccion_metadatos }, false);
+                }
+                for campo in campos {
+                    let quitado = match despues {
+                        Some(d) if limpiada => !campo.presente(d),
+                        _ => campo.se_quita(privacidad),
+                    };
+                    let (estado, color) = match (limpiada, quitado) {
+                        (false, true) => (t.se_quitara, p.acento),
+                        (false, false) => (t.se_conserva, p.tenue),
+                        (true, true) => (t.quitado, p.ok),
+                        (true, false) => (t.conservado, p.tenue),
+                    };
+                    fila_cambio(ui, p, campo.etiqueta(t), &campo.valor(a, t), quitado, estado, color);
+                }
                 if a.privados.alguno() && !self.privacidad && !limpiada {
-                    ui.add_space(2.0);
+                    ui.add_space(4.0);
                     ui.label(RichText::new(t.privados_nota).size(12.0).color(p.tenue));
-                }
-                ui.add_space(14.0);
-
-                // Foto
-                seccion(ui, p, t.seccion_foto, false);
-                let mut formato = format!("{} · {}", a.formato.nombre(), t.tamano_archivo(foto.bytes));
-                if let Some((w, h)) = dimensiones {
-                    formato.push_str(&format!(" · {w} × {h}"));
-                }
-                par(ui, p, t.formato, &formato);
-                if let Some(c) = &a.info.camara {
-                    par(ui, p, t.camara, c);
-                }
-                if let Some(o) = &a.info.objetivo {
-                    par(ui, p, t.objetivo, o);
-                }
-                if let Some(f) = &a.info.fecha {
-                    par(ui, p, t.fecha, f);
                 }
             }
 
@@ -815,6 +894,76 @@ impl App {
         if cerrar {
             self.seleccion = None;
         }
+        if ver_todo {
+            self.historial_completo = true;
+        }
+    }
+}
+
+/// Un dato de la foto en la comparación antes/después.
+#[derive(Clone, Copy)]
+enum Campo {
+    C2pa,
+    Xmp,
+    Gps,
+    Serie,
+    Autor,
+    Camara,
+    Objetivo,
+    Fecha,
+}
+
+impl Campo {
+    const TODOS: [Campo; 8] =
+        [Campo::C2pa, Campo::Xmp, Campo::Gps, Campo::Serie, Campo::Autor, Campo::Camara, Campo::Objetivo, Campo::Fecha];
+
+    fn presente(self, a: &Analisis) -> bool {
+        match self {
+            Campo::C2pa => a.bloques_c2pa > 0,
+            Campo::Xmp => a.xmp_ia,
+            Campo::Gps => a.privados.gps,
+            Campo::Serie => a.privados.serie,
+            Campo::Autor => a.privados.autor,
+            Campo::Camara => a.info.camara.is_some(),
+            Campo::Objetivo => a.info.objetivo.is_some(),
+            Campo::Fecha => a.info.fecha.is_some(),
+        }
+    }
+
+    /// Si Tigrito lo quita con estas opciones.
+    fn se_quita(self, privacidad: bool) -> bool {
+        match self {
+            Campo::C2pa | Campo::Xmp => true,
+            Campo::Gps | Campo::Serie | Campo::Autor => privacidad,
+            Campo::Camara | Campo::Objetivo | Campo::Fecha => false,
+        }
+    }
+
+    fn etiqueta(self, t: &Textos) -> &'static str {
+        match self {
+            Campo::C2pa => t.content_credentials,
+            Campo::Xmp => t.marca_xmp_etiqueta,
+            Campo::Gps => t.ubicacion_gps,
+            Campo::Serie => t.numero_serie,
+            Campo::Autor => t.autor,
+            Campo::Camara => t.camara,
+            Campo::Objetivo => t.objetivo,
+            Campo::Fecha => t.fecha,
+        }
+    }
+
+    fn valor(self, a: &Analisis, t: &Textos) -> String {
+        let o = |v: &Option<String>| v.clone().unwrap_or_else(|| t.si.to_string());
+        match self {
+            Campo::C2pa => t.ediciones_corto(a.info.c2pa.ediciones),
+            Campo::Xmp => a.info.tipo_ia.as_deref().map(|v| t.tipo_ia(v)).unwrap_or_else(|| "DigitalSourceType".into()),
+            Campo::Gps => o(&a.info.gps),
+            Campo::Serie => o(&a.info.serie),
+            Campo::Autor => o(&a.info.autor),
+            Campo::Camara => o(&a.info.camara),
+            Campo::Objetivo => o(&a.info.objetivo),
+            Campo::Fecha => o(&a.info.fecha),
+        }
     }
 }
 
@@ -822,36 +971,91 @@ impl App {
 // Piezas de interfaz
 // ---------------------------------------------------------------------------
 
-/// Paralelogramo inclinado: la "raya de tigre" de la marca.
-fn raya(pintor: &egui::Painter, r: Rect, inclinacion: f32, color: Color32) {
-    pintor.add(Shape::convex_polygon(
-        vec![
-            Pos2::new(r.left() + inclinacion, r.top()),
-            Pos2::new(r.right() + inclinacion, r.top()),
-            Pos2::new(r.right(), r.bottom()),
-            Pos2::new(r.left(), r.bottom()),
-        ],
-        color,
-        Stroke::NONE,
-    ));
+fn cargar_icono(ctx: &egui::Context) -> egui::TextureHandle {
+    let img = image::load_from_memory(include_bytes!("../assets/icono-256.png"))
+        .map(|i| i.to_rgba8())
+        .unwrap_or_else(|_| image::RgbaImage::new(1, 1));
+    let tam = [img.width() as usize, img.height() as usize];
+    let color = egui::ColorImage::from_rgba_unmultiplied(tam, img.as_raw());
+    ctx.load_texture("icono", color, egui::TextureOptions::LINEAR)
 }
 
-/// Logotipo: unas cuantas rayas naranjas inclinadas.
-fn marca(ui: &mut egui::Ui, p: &Paleta, cantidad: usize, tam: egui::Vec2) {
-    let separacion = tam.x * 0.9;
-    let inclinacion = tam.y * 0.3;
-    let ancho = cantidad as f32 * tam.x + (cantidad as f32 - 1.0) * separacion + inclinacion;
-    let (rect, _) = ui.allocate_exact_size(vec2(ancho, tam.y), Sense::hover());
-    for i in 0..cantidad {
-        let x = rect.left() + i as f32 * (tam.x + separacion);
-        let alfa = 1.0 - i as f32 * (0.55 / cantidad as f32);
-        raya(
-            ui.painter(),
-            Rect::from_min_size(Pos2::new(x, rect.top()), tam),
-            inclinacion,
-            p.acento.gamma_multiply(alfa),
-        );
+/// Botones de minimizar, maximizar y cerrar (Windows y Linux).
+#[cfg(not(target_os = "macos"))]
+fn controles_ventana(ui: &mut egui::Ui, p: &Paleta) {
+    let maximizada = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
+    // Orden de derecha a izquierda: cerrar, maximizar, minimizar.
+    for boton in 0..3 {
+        let (rect, r) = ui.allocate_exact_size(vec2(34.0, 30.0), Sense::click());
+        let encima = r.hovered();
+        let cerrar = boton == 0;
+        if encima {
+            let fondo = if cerrar { Color32::from_rgb(232, 17, 35) } else { p.superficie };
+            ui.painter().rect_filled(rect, CornerRadius::same(6), fondo);
+        }
+        let color = if encima && cerrar { Color32::WHITE } else if encima { p.texto } else { p.suave };
+        let trazo = Stroke::new(1.2, color);
+        let c = rect.center();
+        let pintor = ui.painter();
+        match boton {
+            0 => {
+                pintor.line_segment([c + vec2(-5.0, -5.0), c + vec2(5.0, 5.0)], trazo);
+                pintor.line_segment([c + vec2(5.0, -5.0), c + vec2(-5.0, 5.0)], trazo);
+            }
+            1 if maximizada => {
+                let r1 = Rect::from_center_size(c + vec2(-1.5, 1.5), vec2(8.0, 8.0));
+                let r2 = Rect::from_center_size(c + vec2(1.5, -1.5), vec2(8.0, 8.0));
+                pintor.rect_stroke(r2, CornerRadius::same(1), trazo, egui::StrokeKind::Middle);
+                pintor.rect_filled(r1, CornerRadius::same(1), if encima { p.superficie } else { p.fondo });
+                pintor.rect_stroke(r1, CornerRadius::same(1), trazo, egui::StrokeKind::Middle);
+            }
+            1 => {
+                let r = Rect::from_center_size(c, vec2(10.0, 10.0));
+                pintor.rect_stroke(r, CornerRadius::same(1), trazo, egui::StrokeKind::Middle);
+            }
+            _ => {
+                pintor.line_segment([c + vec2(-5.0, 0.0), c + vec2(5.0, 0.0)], trazo);
+            }
+        }
+        if r.clicked() {
+            let orden = match boton {
+                0 => egui::ViewportCommand::Close,
+                1 => egui::ViewportCommand::Maximized(!maximizada),
+                _ => egui::ViewportCommand::Minimized(true),
+            };
+            ui.ctx().send_viewport_cmd(orden);
+        }
     }
+}
+
+/// Sin marco del sistema, los bordes se usan para cambiar el tamaño de la
+/// ventana. Devuelve `true` si el puntero está en un borde.
+#[cfg(not(target_os = "macos"))]
+fn bordes_redimensionar(ctx: &egui::Context) -> bool {
+    use egui::{CursorIcon as C, ResizeDirection as D};
+    if ctx.input(|i| i.viewport().maximized.unwrap_or(false)) {
+        return false;
+    }
+    let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) else { return false };
+    let r = ctx.content_rect();
+    let m = 6.0;
+    let (izq, der, arr, aba) = (pos.x < r.left() + m, pos.x > r.right() - m, pos.y < r.top() + m, pos.y > r.bottom() - m);
+    let (dir, cursor) = match (izq, der, arr, aba) {
+        (true, _, true, _) => (D::NorthWest, C::ResizeNorthWest),
+        (_, true, true, _) => (D::NorthEast, C::ResizeNorthEast),
+        (true, _, _, true) => (D::SouthWest, C::ResizeSouthWest),
+        (_, true, _, true) => (D::SouthEast, C::ResizeSouthEast),
+        (true, ..) => (D::West, C::ResizeWest),
+        (_, true, ..) => (D::East, C::ResizeEast),
+        (_, _, true, _) => (D::North, C::ResizeNorth),
+        (.., true) => (D::South, C::ResizeSouth),
+        _ => return false,
+    };
+    ctx.set_cursor_icon(cursor);
+    if ctx.input(|i| i.pointer.primary_pressed()) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(dir));
+    }
+    true
 }
 
 fn boton_fantasma(ui: &mut egui::Ui, p: &Paleta, texto: &str) -> egui::Response {
@@ -886,6 +1090,23 @@ fn boton_tema(ui: &mut egui::Ui, p: &Paleta, t: &Textos) {
     }
 }
 
+/// El botón principal mientras limpia: se va llenando de naranja.
+fn boton_progreso(ui: &mut egui::Ui, p: &Paleta, texto: &str, avance: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(210.0, 42.0), Sense::hover());
+    let avance = ui.ctx().animate_value_with_time(egui::Id::unique("progreso"), avance, 0.35);
+    let radio = CornerRadius::same(10);
+    let lleno = Rect::from_min_size(rect.min, vec2(rect.width() * avance, rect.height()));
+    let fuente = egui::FontId::proportional(14.5);
+    let pintor = ui.painter();
+    let texto = &texto.to_string();
+    pintor.rect_filled(rect, radio, p.superficie);
+    pintor.text(rect.center(), egui::Align2::CENTER_CENTER, texto, fuente.clone(), p.texto);
+    // La parte llena se pinta recortada, con el texto en blanco encima.
+    let recorte = pintor.with_clip_rect(lleno);
+    recorte.rect_filled(rect, radio, p.acento);
+    recorte.text(rect.center(), egui::Align2::CENTER_CENTER, texto, fuente, Color32::WHITE);
+}
+
 /// Interruptor de encendido/apagado con texto.
 fn interruptor(ui: &mut egui::Ui, p: &Paleta, valor: &mut bool, texto: &str, ayuda: &str) {
     let respuesta = ui
@@ -914,8 +1135,40 @@ enum AccionFila {
 }
 
 /// Fila de una foto.
-fn fila(ui: &mut egui::Ui, p: &Paleta, t: &Textos, foto: &Foto, pendiente: bool, elegida: bool) -> Option<AccionFila> {
-    let (rect, respuesta) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+fn fila(
+    ui: &mut egui::Ui,
+    p: &Paleta,
+    t: &Textos,
+    foto: &Foto,
+    miniatura: Option<&Vista>,
+    pendiente: bool,
+    elegida: bool,
+) -> Option<AccionFila> {
+    let (rect, respuesta) = ui.allocate_exact_size(vec2(ui.available_width(), 46.0), Sense::click());
+    // Miniatura cuadrada a la izquierda (recorte centrado).
+    let cuadro = Rect::from_min_size(rect.left_center() - vec2(0.0, 17.0), vec2(34.0, 34.0));
+    match miniatura {
+        Some(Vista::Lista { textura, .. }) => {
+            let [w, h] = textura.resolution().map(|v| v as f32);
+            let uv = if w > h {
+                let m = (1.0 - h / w) / 2.0;
+                Rect::from_min_max(egui::pos2(m, 0.0), egui::pos2(1.0 - m, 1.0))
+            } else {
+                let m = (1.0 - w / h) / 2.0;
+                Rect::from_min_max(egui::pos2(0.0, m), egui::pos2(1.0, 1.0 - m))
+            };
+            egui::Image::from_texture(egui::load::SizedTexture::from_handle(textura))
+                .uv(uv)
+                .corner_radius(6)
+                .paint_at(ui, cuadro);
+        }
+        _ => {
+            ui.painter().rect_filled(cuadro, CornerRadius::same(6), p.superficie);
+        }
+    }
+    if elegida {
+        ui.painter().rect_stroke(cuadro.expand(1.5), CornerRadius::same(7), Stroke::new(1.5, p.acento), egui::StrokeKind::Outside);
+    }
     // Sin fondo al pasar el ratón: solo se aclara el nombre y aparece el ✕.
     let encima = ui.rect_contains_pointer(rect);
 
@@ -972,7 +1225,10 @@ fn fila(ui: &mut egui::Ui, p: &Paleta, t: &Textos, foto: &Foto, pendiente: bool,
     }
     hijo.add_space(16.0);
     hijo.with_layout(Layout::left_to_right(Align::Center), |ui| {
-        ui.add(egui::Label::new(RichText::new(&foto.nombre).size(13.5).color(color_nombre)).truncate());
+        ui.add_space(48.0);
+        let nombre = RichText::new(&foto.nombre).size(13.5).color(color_nombre);
+        let nombre = if elegida { peso(nombre, 650.0) } else { nombre };
+        ui.add(egui::Label::new(nombre).truncate());
     });
 
     if quitar {
@@ -987,7 +1243,7 @@ fn fila(ui: &mut egui::Ui, p: &Paleta, t: &Textos, foto: &Foto, pendiente: bool,
 /// Título de sección del panel de detalles, con "✓" si ya se quitó.
 fn seccion(ui: &mut egui::Ui, p: &Paleta, titulo: &str, quitado: bool) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(titulo).size(12.0).strong().color(p.tenue));
+        ui.label(peso(RichText::new(titulo).size(12.0).color(p.tenue), 650.0));
         if quitado {
             ui.label(RichText::new("✓").size(12.0).color(p.ok));
         }
@@ -997,6 +1253,46 @@ fn seccion(ui: &mut egui::Ui, p: &Paleta, titulo: &str, quitado: bool) {
 
 fn texto_linea(ui: &mut egui::Ui, color: Color32, texto: &str) {
     ui.label(RichText::new(texto).size(13.0).color(color));
+}
+
+/// Fila de la comparación: dato, valor (tachado si se quitó) y estado.
+fn fila_cambio(ui: &mut egui::Ui, p: &Paleta, etiqueta: &str, valor: &str, tachado: bool, estado: &str, color: Color32) {
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui_with_layout(vec2(104.0, 18.0), Layout::left_to_right(Align::Min), |ui| {
+            ui.set_width(104.0);
+            ui.label(RichText::new(etiqueta).size(12.5).color(p.suave));
+        });
+        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+            ui.label(peso(RichText::new(estado).size(11.5).color(color), 600.0));
+            ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
+                let mut v = RichText::new(valor).size(12.5).color(if tachado { p.tenue } else { p.texto });
+                if tachado {
+                    v = v.strikethrough();
+                }
+                ui.add(egui::Label::new(v).wrap());
+            });
+        });
+    });
+    ui.add_space(2.0);
+}
+
+/// Un punto de la línea de tiempo del historial C2PA.
+fn linea_tiempo(ui: &mut egui::Ui, p: &Paleta, cuando: &str, que: &str, primero: bool, ultimo: bool) {
+    ui.horizontal(|ui| {
+        let (r, _) = ui.allocate_exact_size(vec2(14.0, 22.0), Sense::hover());
+        let c = r.center();
+        let pintor = ui.painter();
+        let trazo = Stroke::new(1.5, p.linea);
+        if !primero {
+            pintor.line_segment([egui::pos2(c.x, r.top() - 3.0), c], trazo);
+        }
+        if !ultimo {
+            pintor.line_segment([c, egui::pos2(c.x, r.bottom() + 3.0)], trazo);
+        }
+        pintor.circle_filled(c, 3.5, p.acento);
+        ui.label(RichText::new(cuando).size(12.0).color(p.tenue));
+        ui.label(RichText::new(que).size(12.5).color(p.texto));
+    });
 }
 
 /// Fila "clave   valor" del panel de detalles.
@@ -1028,7 +1324,7 @@ fn opcion_menu(ui: &mut egui::Ui, p: &Paleta, actual: &mut Destino, valor: Desti
                         ui.painter().circle_filled(r.center(), 3.5, color);
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 1.0;
-                            ui.label(RichText::new(titulo).size(13.5).color(p.texto));
+                            ui.label(peso(RichText::new(titulo).size(13.5).color(p.texto), 600.0));
                             ui.label(RichText::new(explicacion).size(12.0).color(p.tenue));
                         });
                     });
@@ -1054,6 +1350,10 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.recibir_resultados(&ctx);
+        #[cfg(not(target_os = "macos"))]
+        {
+            self.en_borde = bordes_redimensionar(&ctx);
+        }
 
         let soltados: Vec<PathBuf> =
             ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect());
@@ -1066,7 +1366,7 @@ impl eframe::App for App {
 
         egui::Panel::top("cabecera")
             .show_separator_line(false)
-            .frame(egui::Frame::new().fill(p.fondo).inner_margin(margen(28, 28, 18, 6)))
+            .frame(egui::Frame::new().fill(p.fondo).inner_margin(margen(28, 14, 12, 6)))
             .show(ui, |ui| self.cabecera(ui));
 
         if self.fotos.is_empty() {
@@ -1081,8 +1381,8 @@ impl eframe::App for App {
             if let Some(id) = self.seleccion {
                 egui::Panel::right("detalles")
                     .resizable(false)
-                    .exact_size(320.0)
-                    .show_separator_line(false)
+                    .exact_size(330.0)
+                    .show_separator_line(true)
                     .frame(
                         egui::Frame::new()
                             .fill(p.panel)
@@ -1096,6 +1396,13 @@ impl eframe::App for App {
                     self.resumen(ui);
                     self.lista(ui);
                 });
+        }
+
+        // Sin marco del sistema, una línea fina marca el borde de la ventana.
+        #[cfg(not(target_os = "macos"))]
+        if !ctx.input(|i| i.viewport().maximized.unwrap_or(false)) {
+            let pintor = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("borde")));
+            pintor.rect_stroke(ctx.content_rect(), 0.0, Stroke::new(1.0, p.linea), egui::StrokeKind::Inside);
         }
 
         if arrastrando {

@@ -18,6 +18,66 @@ pub struct InfoC2pa {
     pub firmante: Option<String>,
     /// Tipo de origen de IPTC, por ejemplo `compositeWithTrainedAlgorithmicMedia`.
     pub tipo: Option<String>,
+    /// Acciones registradas, en orden de fecha.
+    pub historial: Vec<Accion>,
+}
+
+/// Una acción del manifiesto, por ejemplo una edición con "Generate Fill".
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Accion {
+    /// Nombre C2PA, por ejemplo `c2pa.edited`.
+    pub accion: String,
+    /// Fecha y hora UTC, por ejemplo "2026-12-09 23:47:40".
+    pub cuando: Option<String>,
+    pub herramienta: Option<String>,
+}
+
+/// "Generate Fill 1" → "Generate Fill"
+fn sin_numero(h: &str) -> String {
+    h.trim_end_matches(|c: char| c.is_ascii_digit()).trim().to_string()
+}
+
+/// "2026-12-09T23:47:40.003Z" → "2026-12-09 23:47:40"
+fn fecha_corta(f: &str) -> String {
+    f.get(..19).map(|s| s.replacen('T', " ", 1)).unwrap_or_else(|| f.to_string())
+}
+
+/// Recorre las acciones (`action`, `when`, `softwareAgent`) del manifiesto.
+fn historial(d: &[u8]) -> Vec<Accion> {
+    let k_accion = clave_cbor("action");
+    let k_cuando = clave_cbor("when");
+    let k_agente = clave_cbor("softwareAgent");
+    let k_nombre = clave_cbor("name");
+    let inicios: Vec<usize> = posiciones(d, &k_accion).collect();
+    let mut v: Vec<Accion> = Vec::new();
+    for (n, &p) in inicios.iter().enumerate() {
+        let Some((accion, fin)) = texto_cbor(d, p + k_accion.len()) else { continue };
+        if !accion.starts_with("c2pa.") {
+            continue;
+        }
+        // Lo que sigue hasta la próxima acción pertenece a esta.
+        let limite = inicios.get(n + 1).copied().unwrap_or(d.len()).min(fin + 600);
+        let tramo = &d[fin..limite];
+        let cuando = posiciones(tramo, &k_cuando)
+            .next()
+            .and_then(|q| texto_cbor(tramo, q + k_cuando.len()))
+            .map(|(t, _)| fecha_corta(&t));
+        let herramienta = posiciones(tramo, &k_agente).next().and_then(|q| {
+            let i = q + k_agente.len();
+            if let Some((t, _)) = texto_cbor(tramo, i) {
+                return Some(sin_numero(&t));
+            }
+            let ventana = &tramo[i..tramo.len().min(i + 80)];
+            let r = posiciones(ventana, &k_nombre).next()?;
+            texto_cbor(ventana, r + k_nombre.len()).map(|(t, _)| sin_numero(&t))
+        });
+        let a = Accion { accion, cuando, herramienta };
+        if !v.contains(&a) {
+            v.push(a);
+        }
+    }
+    v.sort_by(|a, b| a.cuando.cmp(&b.cuando));
+    v
 }
 
 static RE_MANIFIESTO: LazyLock<Regex> = LazyLock::new(|| {
@@ -42,6 +102,12 @@ const FIRMANTES: &[&str] = &[
 
 /// Lee un texto CBOR en `i`. Devuelve el texto y dónde termina.
 fn texto_cbor(d: &[u8], i: usize) -> Option<(String, usize)> {
+    // Puede venir precedido de una etiqueta CBOR (p. ej. 0xC0 = fecha y hora).
+    let i = match *d.get(i)? {
+        0xC0..=0xD7 => i + 1,
+        0xD8 => i + 2,
+        _ => i,
+    };
     let b = *d.get(i)?;
     let (largo, inicio) = match b {
         0x60..=0x77 => ((b - 0x60) as usize, i + 1),
@@ -104,8 +170,7 @@ pub fn info(datos: &[u8]) -> InfoC2pa {
 
     let mut herramientas: Vec<String> = Vec::new();
     for h in valores(datos, "softwareAgent") {
-        // "Generate Fill 1" → "Generate Fill"
-        let h = h.trim_end_matches(|c: char| c.is_ascii_digit()).trim().to_string();
+        let h = sin_numero(&h);
         if !h.is_empty() && !herramientas.contains(&h) {
             herramientas.push(h);
         }
@@ -121,7 +186,7 @@ pub fn info(datos: &[u8]) -> InfoC2pa {
         .find(|f| posiciones(datos, f.as_bytes()).next().is_some())
         .map(|f| f.to_string());
 
-    InfoC2pa { ediciones: manifiestos.len().max(1), herramientas, firmante, tipo }
+    InfoC2pa { ediciones: manifiestos.len().max(1), herramientas, firmante, tipo, historial: historial(datos) }
 }
 
 #[cfg(test)]
@@ -131,6 +196,11 @@ pub(crate) mod tests {
     /// Un trozo de manifiesto con la misma forma que los de Photoshop.
     pub fn manifiesto_de_prueba() -> Vec<u8> {
         let mut d = b"jumbjumdc2pa urn:c2pa:923d7b0e-018c-484a-8801-40f8fd71c461 ".to_vec();
+        d.extend(clave_cbor("action"));
+        d.extend(clave_cbor("c2pa.edited"));
+        d.extend(clave_cbor("when"));
+        d.extend([0xC0, 0x78, 27]); // fecha con etiqueta CBOR, como en Photoshop
+        d.extend(b"2026-12-09T23:47:40.003286Z");
         d.extend(clave_cbor("softwareAgent"));
         d.push(0xA1);
         d.extend(clave_cbor("name"));
@@ -151,5 +221,13 @@ pub(crate) mod tests {
         assert_eq!(i.herramientas, vec!["Generate Fill".to_string()]);
         assert_eq!(i.tipo.as_deref(), Some("compositeWithTrainedAlgorithmicMedia"));
         assert_eq!(i.firmante.as_deref(), Some("Adobe Firefly"));
+        assert_eq!(
+            i.historial,
+            vec![Accion {
+                accion: "c2pa.edited".into(),
+                cuando: Some("2026-12-09 23:47:40".into()),
+                herramienta: Some("Generate Fill".into()),
+            }]
+        );
     }
 }

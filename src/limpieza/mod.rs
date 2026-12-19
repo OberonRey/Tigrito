@@ -18,7 +18,7 @@ mod png;
 mod webp;
 mod xmp;
 
-pub use c2pa::InfoC2pa;
+pub use c2pa::{Accion, InfoC2pa};
 
 use std::fmt;
 use std::fs;
@@ -120,6 +120,10 @@ pub struct Info {
     pub c2pa: InfoC2pa,
     /// Valor de `DigitalSourceType` de IA, del C2PA o del XMP.
     pub tipo_ia: Option<String>,
+    /// Valores legibles de los datos privados (si los hay).
+    pub gps: Option<String>,
+    pub serie: Option<String>,
+    pub autor: Option<String>,
 }
 
 /// Lo que tiene (o tenía) un archivo.
@@ -180,6 +184,13 @@ pub fn analizar(datos: &[u8]) -> Result<Analisis, Error> {
     let descripcion = p.exif.as_deref().map(exif::descripcion).unwrap_or_default();
     let c2pa = c2pa::info(&p.c2pa);
     let tipo_ia = c2pa.tipo.clone().or_else(|| p.xmp.iter().find_map(|x| xmp::valor_ia(x)));
+    let (mut gps, mut serie, mut autor) = (descripcion.gps, descripcion.serie, descripcion.autor);
+    for x in &p.xmp {
+        let (g, s, a) = xmp::valores_privados(x);
+        gps = gps.or(g);
+        serie = serie.or(s);
+        autor = autor.or(a);
+    }
     Ok(Analisis {
         formato,
         bloques_c2pa: p.bloques_c2pa,
@@ -191,6 +202,9 @@ pub fn analizar(datos: &[u8]) -> Result<Analisis, Error> {
             fecha: descripcion.fecha,
             c2pa,
             tipo_ia,
+            gps,
+            serie,
+            autor,
         },
     })
 }

@@ -10,7 +10,7 @@
 
 | Modo claro | Modo oscuro |
 |---|---|
-| ![Tigrito en modo claro, con los detalles de una foto abiertos](docs/captura.png) | ![Tigrito en modo oscuro, en inglés](docs/captura-oscuro.png) |
+| ![Tigrito en modo claro, con la marca de IA y el historial de ediciones de una foto](docs/captura.png) | ![Tigrito en modo oscuro, en inglés, comparando antes y después](docs/captura-oscuro.png) |
 
 La interfaz está en español o en inglés, según el idioma del sistema.
 
@@ -26,9 +26,12 @@ Tigrito quita esas dos marcas. **No toca la imagen:** los datos de los píxeles 
 ## Funciones
 
 - **JPG, PNG, WebP y HEIC/HEIF/AVIF.**
-- **Detalles de cada foto:** haz clic en una foto para ver una vista previa y lo que encontró Tigrito: cuántas ediciones firmadas tienen las Content Credentials, qué herramienta las dejó (por ejemplo *Generate Fill*), quién las firmó (por ejemplo *Adobe Firefly*), además de cámara, objetivo y fecha.
+- **Detalles de cada foto:** haz clic en una foto para ver una vista previa y lo que encontró Tigrito: cuántas ediciones firmadas tienen las Content Credentials, qué herramienta las dejó (por ejemplo *Generate Fill*) y quién las firmó (por ejemplo *Adobe Firefly*).
+- **Historial de ediciones:** una línea de tiempo con cada edición registrada en las Content Credentials, con fecha y hora.
+- **Antes y después:** ves qué se quitará y qué se conserva (ubicación, número de serie, autor, cámara, objetivo, fecha). Después de limpiar, lo quitado aparece tachado.
+- **Miniaturas** en la lista, para reconocer tus fotos de un vistazo.
 - **Limpieza de privacidad opcional:** quita también la **ubicación GPS** (incluidas ciudad y país), los **números de serie** de la cámara y del objetivo, y el **nombre del autor**. Se conservan la fecha, la cámara, el objetivo y el copyright.
-- **Rayas de tigre:** una raya por foto, naranja si hay algo que quitar y verde al limpiarla.
+- **Ventana limpia y moderna**, con barra de título propia y la tipografía [Manrope](https://github.com/googlefonts/manrope).
 - **Modo claro y oscuro**, que se recuerda entre sesiones.
 - **Aviso de versión nueva:** si hay una versión más reciente en GitHub, aparece un enlace discreto arriba.
 - Recuerda dónde guardar y si la limpieza de privacidad está activada.
@@ -115,3 +118,5 @@ TIGRITO_FOTOS=/ruta/a/fotos cargo test --release -- --ignored --nocapture
 ## Licencia
 
 [MIT](LICENSE) © Nicolas Matias Fuentes Hernandez
+
+La tipografía Manrope es © The Manrope Project Authors, con licencia [SIL Open Font License](assets/fuentes/OFL.txt).

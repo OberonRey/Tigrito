@@ -76,6 +76,36 @@ pub fn valor_ia(xml: &[u8]) -> Option<String> {
     })
 }
 
+/// Valor de un atributo `prefijo:Nombre="valor"` (el primero que aparezca).
+fn atributo(xml: &[u8], nombres: &str) -> Option<String> {
+    let re = Regex::new(&format!(r#"(?i-u)[A-Za-z0-9_\-]+:(?:{nombres})\s*=\s*"([^"]+)""#)).ok()?;
+    let c = re.captures(xml)?;
+    Some(String::from_utf8_lossy(&c[1]).into_owned())
+}
+
+static RE_CREADOR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?is-u)<dc:creator(?-u:\b)[^>]*>.*?<rdf:li[^>]*>([^<]+)</rdf:li>").unwrap()
+});
+
+/// Valores legibles de los datos privados: (ubicación, número de serie, autor).
+pub fn valores_privados(xml: &[u8]) -> (Option<String>, Option<String>, Option<String>) {
+    let lat = atributo(xml, "GPSLatitude");
+    let lon = atributo(xml, "GPSLongitude");
+    let ciudad = atributo(xml, "City");
+    let gps = match (lat, lon, ciudad) {
+        (Some(la), Some(lo), Some(c)) => Some(format!("{c} ({la}, {lo})")),
+        (Some(la), Some(lo), None) => Some(format!("{la}, {lo}")),
+        (_, _, Some(c)) => Some(c),
+        _ => None,
+    };
+    let serie = atributo(xml, "BodySerialNumber|SerialNumber|LensSerialNumber");
+    let autor = RE_CREADOR
+        .captures(xml)
+        .map(|c| String::from_utf8_lossy(&c[1]).trim().to_string())
+        .or_else(|| atributo(xml, "Artist|OwnerName|CameraOwnerName"));
+    (gps, serie, autor)
+}
+
 pub fn privados(xml: &[u8]) -> Privados {
     let hay = |p: &Patrones| p.coincidencias(xml).iter().any(tiene_valor);
     Privados { gps: hay(&GPS), serie: hay(&SERIE), autor: hay(&AUTOR) }
@@ -147,6 +177,14 @@ mod tests {
         assert!(tiene_ia(XML.as_bytes()));
         assert_eq!(valor_ia(XML.as_bytes()).as_deref(), Some("compositeWithTrainedAlgorithmicMedia"));
         assert_eq!(privados(XML.as_bytes()), Privados { gps: true, serie: true, autor: true });
+    }
+
+    #[test]
+    fn lee_valores_privados() {
+        let (gps, serie, autor) = valores_privados(XML.as_bytes());
+        assert_eq!(gps.as_deref(), Some("Santiago"));
+        assert_eq!(serie.as_deref(), Some("123"));
+        assert_eq!(autor.as_deref(), Some("Nicolas"));
     }
 
     #[test]

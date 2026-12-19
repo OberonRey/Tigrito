@@ -69,8 +69,6 @@ pub struct Textos {
     pub cargando_vista: &'static str,
     pub sin_vista: &'static str,
     pub seccion_ia: &'static str,
-    pub seccion_privados: &'static str,
-    pub seccion_foto: &'static str,
     pub sin_marca_ia: &'static str,
     pub herramienta: &'static str,
     pub firmado_por: &'static str,
@@ -80,13 +78,20 @@ pub struct Textos {
     pub numero_serie: &'static str,
     pub autor: &'static str,
     pub si: &'static str,
-    pub no: &'static str,
     pub camara: &'static str,
     pub objetivo: &'static str,
     pub fecha: &'static str,
-    pub formato: &'static str,
     pub mostrar_en_carpeta: &'static str,
     pub privados_nota: &'static str,
+    pub historial: &'static str,
+    pub seccion_metadatos: &'static str,
+    pub seccion_cambios: &'static str,
+    pub se_quitara: &'static str,
+    pub quitado: &'static str,
+    pub se_conserva: &'static str,
+    pub conservado: &'static str,
+    pub content_credentials: &'static str,
+    pub marca_xmp_etiqueta: &'static str,
 }
 
 pub const ES: Textos = Textos {
@@ -133,8 +138,6 @@ pub const ES: Textos = Textos {
     cargando_vista: "Cargando vista previa…",
     sin_vista: "Sin vista previa para este formato",
     seccion_ia: "Marca de IA",
-    seccion_privados: "Datos privados",
-    seccion_foto: "Foto",
     sin_marca_ia: "Sin marca de IA",
     herramienta: "Herramienta",
     firmado_por: "Firmado por",
@@ -144,13 +147,20 @@ pub const ES: Textos = Textos {
     numero_serie: "Número de serie",
     autor: "Autor",
     si: "sí",
-    no: "no",
     camara: "Cámara",
     objetivo: "Objetivo",
     fecha: "Fecha",
-    formato: "Formato",
     mostrar_en_carpeta: "Mostrar en la carpeta",
     privados_nota: "Activa «Quitar también GPS…» abajo para borrarlos.",
+    historial: "Historial de ediciones",
+    seccion_metadatos: "Qué se quita",
+    seccion_cambios: "Antes → después",
+    se_quitara: "se quitará",
+    quitado: "✓ quitado",
+    se_conserva: "se conserva",
+    conservado: "conservado",
+    content_credentials: "Content Credentials",
+    marca_xmp_etiqueta: "Marca IA (XMP)",
 };
 
 pub const EN: Textos = Textos {
@@ -197,8 +207,6 @@ pub const EN: Textos = Textos {
     cargando_vista: "Loading preview…",
     sin_vista: "No preview for this format",
     seccion_ia: "AI mark",
-    seccion_privados: "Private data",
-    seccion_foto: "Photo",
     sin_marca_ia: "No AI mark",
     herramienta: "Tool",
     firmado_por: "Signed by",
@@ -208,13 +216,20 @@ pub const EN: Textos = Textos {
     numero_serie: "Serial number",
     autor: "Author",
     si: "yes",
-    no: "no",
     camara: "Camera",
     objetivo: "Lens",
     fecha: "Date",
-    formato: "Format",
     mostrar_en_carpeta: "Show in folder",
     privados_nota: "Turn on “Also remove GPS…” below to remove them.",
+    historial: "Edit history",
+    seccion_metadatos: "What gets removed",
+    seccion_cambios: "Before → after",
+    se_quitara: "will be removed",
+    quitado: "✓ removed",
+    se_conserva: "kept",
+    conservado: "kept",
+    content_credentials: "Content Credentials",
+    marca_xmp_etiqueta: "AI mark (XMP)",
 };
 
 impl Textos {
@@ -237,6 +252,40 @@ impl Textos {
 
     pub fn quitando(&self, n: usize) -> String {
         if self.es() { format!("Limpiando {}…", self.fotos(n)) } else { format!("Cleaning {}…", self.fotos(n)) }
+    }
+
+    pub fn mas(&self, n: usize) -> String {
+        if self.es() { format!("y {n} más") } else { format!("and {n} more") }
+    }
+
+    pub fn ediciones_corto(&self, n: usize) -> String {
+        match (self.es(), n == 1) {
+            (true, true) => "1 edición firmada".into(),
+            (true, false) => format!("{n} ediciones firmadas"),
+            (false, true) => "1 signed edit".into(),
+            (false, false) => format!("{n} signed edits"),
+        }
+    }
+
+    /// Nombre legible de una acción C2PA.
+    pub fn accion(&self, accion: &str) -> String {
+        let (es, en) = match accion {
+            "c2pa.created" => ("Creada", "Created"),
+            "c2pa.edited" => ("Editada", "Edited"),
+            "c2pa.placed" => ("Elemento añadido", "Element placed"),
+            "c2pa.cropped" => ("Recorte", "Cropped"),
+            "c2pa.resized" => ("Cambio de tamaño", "Resized"),
+            "c2pa.filtered" => ("Filtro", "Filtered"),
+            "c2pa.color_adjustments" => ("Ajustes de color", "Color adjustments"),
+            "c2pa.converted" => ("Conversión", "Converted"),
+            "c2pa.published" => ("Publicada", "Published"),
+            otra => return otra.trim_start_matches("c2pa.").to_string(),
+        };
+        if self.es() { es.into() } else { en.into() }
+    }
+
+    pub fn progreso(&self, hechas: usize, total: usize) -> String {
+        if self.es() { format!("Limpiando {hechas} de {total}…") } else { format!("Cleaning {hechas} of {total}…") }
     }
 
     pub fn con_marca(&self, k: usize, total: usize) -> String {

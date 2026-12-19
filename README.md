@@ -10,7 +10,7 @@
 
 | Light mode | Dark mode |
 |---|---|
-| ![Tigrito in light mode, with a photo's details open](docs/captura.png) | ![Tigrito in dark mode, in English](docs/captura-oscuro.png) |
+| ![Tigrito in light mode, with a photo's AI mark and edit history](docs/captura.png) | ![Tigrito in dark mode, in English, comparing before and after](docs/captura-oscuro.png) |
 
 The interface is in English or Spanish, following your system language.
 
@@ -26,9 +26,12 @@ Tigrito removes both. **The image itself is untouched:** the pixel data is copie
 ## Features
 
 - **JPG, PNG, WebP and HEIC/HEIF/AVIF.**
-- **Photo details:** click a photo to see a preview and what Tigrito found: how many signed edits the Content Credentials hold, which tool left them (for example *Generate Fill*), who signed them (for example *Adobe Firefly*), plus camera, lens and date.
+- **Photo details:** click a photo to see a preview and what Tigrito found: how many signed edits the Content Credentials hold, which tool left them (for example *Generate Fill*), who signed them (for example *Adobe Firefly*).
+- **Edit history:** a timeline of every edit recorded in the Content Credentials, with date and time.
+- **Before and after:** see what will be removed and what is kept (location, serial number, author, camera, lens, date). After cleaning, removed data is shown struck through.
+- **Thumbnails** in the list, so you can recognize your photos at a glance.
 - **Optional privacy cleanup:** also removes the **GPS location** (including city and country), the camera and lens **serial numbers**, and the **author's name**. Date, camera, lens and copyright are kept.
-- **Tiger stripes:** one stripe per photo, orange when there is something to remove, green once cleaned.
+- **Clean, modern window** with its own title bar and the [Manrope](https://github.com/googlefonts/manrope) typeface.
 - **Light and dark mode**, remembered between sessions.
 - **Update notice:** if there is a newer version on GitHub, a discreet link shows up in the header.
 - Remembers where to save and whether privacy cleanup is on.
@@ -115,3 +118,5 @@ TIGRITO_FOTOS=/path/to/photos cargo test --release -- --ignored --nocapture
 ## License
 
 [MIT](LICENSE) © Nicolas Matias Fuentes Hernandez
+
+The Manrope typeface is © The Manrope Project Authors, under the [SIL Open Font License](assets/fuentes/OFL.txt).
