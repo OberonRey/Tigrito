@@ -63,6 +63,8 @@ jobs:
           if (Test-Path $clave) { throw "El menú contextual quedó después de desinstalar" }
           if (Test-Path $plugin) { throw "El plugin de Lightroom quedó después de desinstalar" }
           Write-Host "Instalador OK"
+          # El código 1 de la prueba del modo sin ventana era el esperado.
+          exit 0
 
       # Paquete para la Microsoft Store, con una identidad de prueba: makeappx
       # comprueba el manifiesto.
