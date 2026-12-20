@@ -7,7 +7,32 @@ const tr = (...a) => window.i18n.tr(...a);
 const fotos = (n) => window.i18n.fotos(n);
 const plural = (uno, varios, n, vars = {}) => (n === 1 ? tr(uno, vars) : tr(varios, { n, ...vars }));
 
-const TIPOS = { JPEG: "image/jpeg", PNG: "image/png", WebP: "image/webp", HEIF: "image/heic" };
+const TIPOS = { JPEG: "image/jpeg", PNG: "image/png", WebP: "image/webp", HEIF: "image/heic", MP4: "video/mp4", MOV: "video/quicktime" };
+
+/** Más que esto no cabe con holgura en la memoria del navegador (WebAssembly). */
+const MAX_NAVEGADOR = 1.5 * 1024 ** 3;
+
+const esVideo = (nombre) => /\.(mp4|mov|m4v)$/i.test(nombre);
+
+/** El archivo limpio, listo para descargar o compartir. */
+const archivoLimpio = (f) => new File([f.limpia], f.nombre, { type: TIPOS[f.a.formato] || "application/octet-stream" });
+
+/** ¿El navegador puede compartir estos archivos (iPhone, Android)? */
+function puedeCompartir(archivos) {
+  try {
+    return !!(navigator.canShare && navigator.canShare({ files: archivos }));
+  } catch (e) {
+    return false;
+  }
+}
+
+async function compartir(fs) {
+  try {
+    await navigator.share({ files: fs.map(archivoLimpio) });
+  } catch (e) {
+    // Cancelado por la persona o no permitido: no hay nada que hacer.
+  }
+}
 
 /** @type {{nombre:string, datos:Uint8Array, url:string, a:any, limpia:Uint8Array|null, verificada:boolean, error:string|null}[]} */
 let lista = [];
@@ -22,7 +47,7 @@ function pendiente(f) {
 }
 
 function textoError(codigo) {
-  const c = { no_soportado: "err_no_soportado", danado: "err_danado", verificacion: "err_verificacion" }[codigo];
+  const c = { no_soportado: "err_no_soportado", danado: "err_danado", verificacion: "err_verificacion", grande: "err_grande" }[codigo];
   return c ? tr(c) : String(codigo || "Error");
 }
 
@@ -91,11 +116,18 @@ function render() {
   $("lista").innerHTML = "";
   for (const f of lista) {
     const li = document.createElement("li");
-    const img = document.createElement("img");
-    img.className = "miniatura";
-    img.alt = "";
-    img.src = f.url;
-    img.onerror = () => { img.removeAttribute("src"); };
+    let img;
+    if (esVideo(f.nombre)) {
+      img = document.createElement("span");
+      img.className = "miniatura video";
+      img.textContent = "▶";
+    } else {
+      img = document.createElement("img");
+      img.className = "miniatura";
+      img.alt = "";
+      img.src = f.url;
+      img.onerror = () => { img.removeAttribute("src"); };
+    }
     const nombre = document.createElement("div");
     nombre.className = "nombre";
     nombre.textContent = f.nombre;
@@ -130,6 +162,13 @@ function render() {
       a.href = "#";
       a.addEventListener("click", (ev) => { ev.preventDefault(); descargar(f); });
       li.appendChild(a);
+      if (puedeCompartir([archivoLimpio(f)])) {
+        const c = document.createElement("a");
+        c.textContent = tr("compartir");
+        c.href = "#";
+        c.addEventListener("click", (ev) => { ev.preventDefault(); compartir([f]); });
+        li.appendChild(c);
+      }
     }
     $("lista").appendChild(li);
   }
@@ -140,6 +179,10 @@ function render() {
   const zip = $("zip");
   zip.classList.toggle("oculto", limpias < 2);
   zip.textContent = tr("b_zip", { fotos: fotos(limpias) });
+  const hechas = lista.filter((f) => f.limpia);
+  const botonCompartir = $("compartir");
+  botonCompartir.classList.toggle("oculto", hechas.length < 2 || !puedeCompartir(hechas.map(archivoLimpio)));
+  botonCompartir.textContent = tr("b_compartir", { fotos: fotos(hechas.length) });
 }
 
 async function agregar(archivos) {
@@ -149,6 +192,11 @@ async function agregar(archivos) {
     lista.push(f);
     nuevas.push(f);
     render();
+    if (archivo.size > MAX_NAVEGADOR) {
+      f.a = { ok: false, error: "grande" };
+      render();
+      continue;
+    }
     f.datos = new Uint8Array(await archivo.arrayBuffer());
     try {
       f.a = JSON.parse(analizar(f.datos));
@@ -185,8 +233,7 @@ function limpiarTodo() {
 }
 
 function descargar(f) {
-  const tipo = TIPOS[f.a.formato] || "application/octet-stream";
-  bajar(new Blob([f.limpia], { type: tipo }), f.nombre);
+  bajar(archivoLimpio(f), f.nombre);
 }
 
 function bajar(blob, nombre) {
@@ -282,6 +329,7 @@ $("archivos").addEventListener("change", (e) => {
 $("nivel").addEventListener("change", render);
 $("limpiar").addEventListener("click", () => limpiarTodo());
 $("zip").addEventListener("click", () => descargarZip());
+$("compartir").addEventListener("click", () => compartir(lista.filter((f) => f.limpia)));
 $("vaciar").addEventListener("click", () => {
   lista.forEach((f) => URL.revokeObjectURL(f.url));
   lista = [];
@@ -317,4 +365,4 @@ render();
 await recibirCompartidas();
 
 // Para las pruebas automáticas.
-window.tigrito = { agregar, limpiarTodo, lista: () => lista, zip, crc32 };
+window.tigrito = { agregar, limpiarTodo, lista: () => lista, zip, crc32, puedeCompartir };

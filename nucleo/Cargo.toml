@@ -1,6 +1,6 @@
 [package]
 name = "tigrito-nucleo"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Núcleo de Tigrito: detecta y quita la marca de IA (C2PA, IPTC) y otros metadatos de fotos sin recomprimirlas"

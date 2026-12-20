@@ -52,13 +52,24 @@ es.MenuContextual=Agregar «Limpiar con Tigrito» al clic derecho de fotos y car
 en.MenuContextual=Add “Clean with Tigrito” to the right-click menu of photos and folders
 es.LimpiarCon=Limpiar con Tigrito
 en.LimpiarCon=Clean with Tigrito
+es.Lightroom=Instalar el plugin para Lightroom Classic (limpia las fotos al exportar)
+en.Lightroom=Install the Lightroom Classic plug-in (cleans photos on export)
+es.Integraciones=Integraciones:
+en.Integraciones=Integrations:
 
 [Tasks]
 Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: "contextual"; Description: "{cm:MenuContextual}"
+; Se marca sola si Lightroom Classic está instalado (ver [Code]).
+Name: "lightroom"; Description: "{cm:Lightroom}"; GroupDescription: "{cm:Integraciones}"; Flags: unchecked
 
 [Files]
 Source: "{#Exe}"; DestDir: "{app}"; DestName: "tigrito.exe"; Flags: ignoreversion
+; Lightroom Classic carga solo los plugins de esta carpeta.
+Source: "..\lightroom\Tigrito.lrplugin\*"; DestDir: "{userappdata}\Adobe\Lightroom\Modules\Tigrito.lrplugin"; Flags: ignoreversion recursesubdirs; Tasks: lightroom
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{userappdata}\Adobe\Lightroom\Modules\Tigrito.lrplugin"
 
 [Icons]
 Name: "{autoprograms}\Tigrito"; Filename: "{app}\tigrito.exe"
@@ -93,3 +104,37 @@ Root: HKA; Subkey: "Software\Classes\Directory\shell\Tigrito\command"; ValueType
 
 [Run]
 Filename: "{app}\tigrito.exe"; Description: "{cm:LaunchProgram,Tigrito}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+var
+  LightroomRevisado: Boolean;
+
+function LightroomInstalado: Boolean;
+begin
+  Result := DirExists(ExpandConstant('{userappdata}\Adobe\Lightroom'));
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  // La primera vez que se ve la página de tareas, el plugin queda marcado
+  // si hay Lightroom Classic en el equipo.
+  if (CurPageID = wpSelectTasks) and not LightroomRevisado then
+  begin
+    LightroomRevisado := True;
+    if LightroomInstalado then
+      WizardSelectTasks('lightroom');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Ruta: TArrayOfString;
+begin
+  // El plugin lee aquí dónde quedó tigrito.exe.
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('lightroom') then
+  begin
+    SetArrayLength(Ruta, 1);
+    Ruta[0] := ExpandConstant('{app}\tigrito.exe');
+    SaveStringsToUTF8File(ExpandConstant('{userappdata}\Adobe\Lightroom\Modules\Tigrito.lrplugin\ruta.txt'), Ruta, False);
+  end;
+end;

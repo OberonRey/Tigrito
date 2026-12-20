@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prueba Tigrito con fotos reales firmadas con C2PA y comprueba el resultado con
+# Prueba Tigrito con fotos y videos reales firmados con C2PA y comprueba el resultado con
 # c2patool, el lector oficial del proyecto C2PA (independiente de Tigrito).
 #
 # Uso: probar-c2pa.sh <commit de c2pa-rs> <commit de public-testfiles> <versión de c2patool | latest>
@@ -22,6 +22,14 @@ for f in nikon-20221019-building.jpeg truepic-20230212-camera.jpg; do
   curl -sSfL -o "$DIR/$f" "https://raw.githubusercontent.com/c2pa-org/public-testfiles/$REF_PUBLICOS/legacy/1.4/image/jpeg/$f"
 done
 
+# Videos: MP4 del SDK oficial (normal, antiguo y fragmentado) y un video
+# grabado con la app de cámara Truepic.
+for f in video1.mp4 legacy.mp4 dashinit.mp4; do
+  curl -sSfL -o "$DIR/$f" "https://raw.githubusercontent.com/contentauth/c2pa-rs/$REF_RS/sdk/tests/fixtures/$f"
+done
+curl -sSfL -o "$DIR/truepic-20230212-zoetrope.mp4" \
+  "https://raw.githubusercontent.com/c2pa-org/public-testfiles/$REF_PUBLICOS/legacy/1.4/video/mp4/truepic-20230212-zoetrope.mp4"
+
 # c2patool para Linux.
 if [ "$VERSION" = "latest" ]; then
   VERSION=$(curl -sSf "https://api.github.com/repos/contentauth/c2pa-rs/releases?per_page=100" \
@@ -38,7 +46,9 @@ chmod +x "$C2PATOOL"
 
 verificar() {
   # Primero, que c2patool sí lea una foto firmada (si no, la prueba no vale nada).
-  "$C2PATOOL" "$DIR/C.jpg" > /dev/null || { echo "::error::c2patool no lee C.jpg"; exit 1; }
+  for f in C.jpg video1.mp4; do
+    "$C2PATOOL" "$DIR/$f" > /dev/null || { echo "::error::c2patool no lee $f"; exit 1; }
+  done
   local fallos=0
   for f in "$DIR"/sin-ia/*; do
     if salida=$("$C2PATOOL" "$f" 2>&1); then

@@ -83,10 +83,34 @@ jobs:
         if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
         shell: bash
         run: cp firmado-setup/tigrito-windows-setup.exe dist/tigrito-windows-setup.exe
+      # Plugin de Lightroom Classic suelto (para Mac y para la versión portable).
+      - name: Plugin de Lightroom
+        shell: pwsh
+        run: Compress-Archive -Path lightroom\Tigrito.lrplugin -DestinationPath dist\tigrito-lightroom.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: dist/*
+
+      # Paquete para la Microsoft Store (no va en el release: se sube a mano en
+      # el Partner Center). La identidad se configura en Settings → Secrets and
+      # variables → Actions → Variables: MSIX_NOMBRE, MSIX_EDITOR, MSIX_EDITOR_NOMBRE.
+      - name: Paquete MSIX para la Microsoft Store
+        # Un problema con el paquete de la tienda no debe frenar el release.
+        continue-on-error: true
+        shell: pwsh
+        env:
+          MSIX_NOMBRE: ${{ vars.MSIX_NOMBRE }}
+          MSIX_EDITOR: ${{ vars.MSIX_EDITOR }}
+          MSIX_EDITOR_NOMBRE: ${{ vars.MSIX_EDITOR_NOMBRE }}
+        run: |
+          cargo build --release --features tienda
+          ./tienda/crear-msix.ps1 -Exe target\release\tigrito.exe -Version $env:GITHUB_REF_NAME.TrimStart('v') -Salida tienda-dist
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: microsoft-store
+          path: tienda-dist/*.msix
 
   macos:
     uses: ./.github/workflows/mac.yml
@@ -133,8 +157,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          name: windows
           path: dist
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: dist
       - name: Crear el release
         env:
           GH_TOKEN: ${{ github.token }}

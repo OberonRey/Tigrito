@@ -12,7 +12,7 @@ use eframe::egui::{
     self, Align, Color32, CornerRadius, Layout, Margin, Rect, RichText, Sense, Stroke,
     Theme, UiBuilder, Visuals, vec2,
 };
-use limpieza::{Analisis, Destino, EXTENSIONES, Opciones};
+use limpieza::{Analisis, Destino, EXTENSIONES, EXTENSIONES_VIDEO, Opciones};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -134,7 +134,52 @@ fn aplicar_temas(ctx: &egui::Context) {
     });
 }
 
+/// Modo sin ventana, para usar Tigrito desde otros programas (por ejemplo el
+/// plugin de Lightroom Classic):
+///
+/// `tigrito --limpiar [--nivel 0|1|2] [--reemplazar] archivo…`
+///
+/// Nivel 0 = solo la marca de IA (por defecto), 1 = también datos privados,
+/// 2 = limpieza profunda. Sin `--reemplazar` guarda una copia en la subcarpeta
+/// de siempre. Devuelve 0 si todo salió bien y 1 si algún archivo falló.
+fn modo_sin_ventana(args: &[std::ffi::OsString]) -> Option<i32> {
+    if args.first().and_then(|a| a.to_str()) != Some("--limpiar") {
+        return None;
+    }
+    let t = Idioma::del_sistema().textos();
+    let mut nivel = 0u8;
+    let mut destino = Destino::Subcarpeta;
+    let mut archivos = Vec::new();
+    let mut resto = args[1..].iter();
+    while let Some(a) = resto.next() {
+        match a.to_str() {
+            Some("--nivel") => nivel = resto.next().and_then(|n| n.to_str()?.parse().ok()).unwrap_or(0),
+            Some("--reemplazar") => destino = Destino::Sobrescribir,
+            _ => archivos.push(PathBuf::from(a)),
+        }
+    }
+    let opciones = Opciones { privacidad: nivel >= 1, profunda: nivel >= 2 };
+    let mut codigo = 0;
+    for ruta in archivos {
+        match limpieza::limpiar_archivo(&ruta, destino, t.subcarpeta, opciones) {
+            Ok((antes, salida)) => {
+                let que = if antes.necesita_limpieza(opciones) { "limpia" } else { "sin cambios" };
+                println!("OK {} ({que}) -> {}", ruta.display(), salida.display());
+            }
+            Err(e) => {
+                println!("ERROR {}: {e}", ruta.display());
+                codigo = 1;
+            }
+        }
+    }
+    Some(codigo)
+}
+
 fn main() -> eframe::Result {
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if let Some(codigo) = modo_sin_ventana(&args) {
+        std::process::exit(codigo);
+    }
     let viewport = egui::ViewportBuilder::default()
         .with_title("Tigrito")
         .with_inner_size([900.0, 620.0])
@@ -154,7 +199,7 @@ fn main() -> eframe::Result {
 
     // Fotos o carpetas recibidas al abrir: "Abrir con", arrastrar sobre el
     // ejecutable o desde la línea de comandos.
-    let iniciales: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let iniciales: Vec<PathBuf> = args.into_iter().map(PathBuf::from).collect();
     eframe::run_native(
         "Tigrito",
         opciones,
@@ -311,6 +356,12 @@ fn es_soportada(ruta: &Path) -> bool {
         .is_some_and(|e| EXTENSIONES.iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
 
+fn es_video(ruta: &Path) -> bool {
+    ruta.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| EXTENSIONES_VIDEO.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
 /// Abre una carpeta o una dirección web con el programa del sistema.
 fn abrir(objetivo: &std::ffi::OsStr) {
     #[cfg(windows)]
@@ -374,6 +425,10 @@ impl App {
 
     /// Consulta en segundo plano si hay una versión nueva en GitHub.
     fn buscar_version_nueva(&self, ctx: &egui::Context) {
+        // En la Microsoft Store las actualizaciones las entrega la tienda.
+        if cfg!(feature = "tienda") {
+            return;
+        }
         let (tx, c) = (self.tx_nueva.clone(), ctx.clone());
         thread::spawn(move || {
             let _ = tx.send(actualizacion::buscar());
@@ -1337,6 +1392,15 @@ fn fila(
         }
         _ => {
             ui.painter().rect_filled(cuadro, CornerRadius::same(6), p.superficie);
+            if es_video(&foto.ruta) {
+                // Triángulo de "reproducir" para distinguir los videos.
+                let c = cuadro.center();
+                ui.painter().add(egui::Shape::convex_polygon(
+                    vec![c + vec2(-4.0, -6.0), c + vec2(7.0, 0.0), c + vec2(-4.0, 6.0)],
+                    p.tenue,
+                    Stroke::NONE,
+                ));
+            }
         }
     }
     if elegida {

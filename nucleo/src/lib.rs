@@ -1,5 +1,5 @@
 //! Detección y eliminación de las marcas de IA (y, opcionalmente, de datos
-//! privados) en fotos JPEG, PNG, WebP y HEIC/HEIF/AVIF.
+//! privados) en fotos JPEG, PNG, WebP y HEIC/HEIF/AVIF, y en videos MP4/MOV.
 //!
 //! Se quitan, sin tocar los datos de la imagen (no se recomprime):
 //!
@@ -15,18 +15,24 @@ mod exif;
 mod heif;
 mod jpeg;
 mod png;
+mod video;
 mod webp;
 mod xmp;
 
 pub use c2pa::{Accion, InfoC2pa};
+pub use video::Parche;
 
 use std::fmt;
 use std::fs;
-use std::io;
+use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 /// Extensiones que se aceptan al agregar una carpeta.
-pub const EXTENSIONES: &[&str] = &["jpg", "jpeg", "png", "webp", "heic", "heif", "avif"];
+pub const EXTENSIONES: &[&str] =
+    &["jpg", "jpeg", "png", "webp", "heic", "heif", "avif", "mp4", "mov", "m4v"];
+
+/// Extensiones de video (no tienen miniatura de imagen).
+pub const EXTENSIONES_VIDEO: &[&str] = &["mp4", "mov", "m4v"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Formato {
@@ -35,6 +41,8 @@ pub enum Formato {
     Png,
     Webp,
     Heif,
+    Mp4,
+    Mov,
 }
 
 impl Formato {
@@ -48,7 +56,7 @@ impl Formato {
         } else if heif::es_heif(d) {
             Some(Self::Heif)
         } else {
-            None
+            video::tipo(d).map(|mov| if mov { Self::Mov } else { Self::Mp4 })
         }
     }
 
@@ -58,7 +66,13 @@ impl Formato {
             Self::Png => "PNG",
             Self::Webp => "WebP",
             Self::Heif => "HEIF",
+            Self::Mp4 => "MP4",
+            Self::Mov => "MOV",
         }
+    }
+
+    pub fn es_video(self) -> bool {
+        matches!(self, Self::Mp4 | Self::Mov)
     }
 }
 
@@ -190,6 +204,12 @@ struct Partes {
     exif: Option<Vec<u8>>,
     /// Tipos de metadatos presentes, además del C2PA.
     metadatos: Vec<&'static str>,
+    /// Datos que no vienen en EXIF ni XMP (por ejemplo, de QuickTime).
+    privados: Privados,
+    gps: Option<String>,
+    autor: Option<String>,
+    camara: Option<String>,
+    fecha: Option<String>,
 }
 
 impl Partes {
@@ -212,15 +232,21 @@ pub fn analizar(datos: &[u8]) -> Result<Analisis, Error> {
         Formato::Png => png::partes(datos)?,
         Formato::Webp => webp::partes(datos)?,
         Formato::Heif => heif::partes(datos)?,
+        Formato::Mp4 | Formato::Mov => video::escanear(&mut Cursor::new(datos))?.partes,
     };
-    let mut privados = p.exif.as_deref().map(exif::privados).unwrap_or_default();
+    Ok(de_partes(formato, p))
+}
+
+fn de_partes(formato: Formato, p: Partes) -> Analisis {
+    let mut privados = p.exif.as_deref().map(exif::privados).unwrap_or_default().unir(p.privados);
     for x in &p.xmp {
         privados = privados.unir(xmp::privados(x));
     }
     let descripcion = p.exif.as_deref().map(exif::descripcion).unwrap_or_default();
     let c2pa = c2pa::info(&p.c2pa);
     let tipo_ia = c2pa.tipo.clone().or_else(|| p.xmp.iter().find_map(|x| xmp::valor_ia(x)));
-    let (mut gps, mut serie, mut autor) = (descripcion.gps, descripcion.serie, descripcion.autor);
+    let (mut gps, mut serie, mut autor) =
+        (descripcion.gps.or(p.gps), descripcion.serie, descripcion.autor.or(p.autor));
     for x in &p.xmp {
         let (g, s, a) = xmp::valores_privados(x);
         gps = gps.or(g);
@@ -235,7 +261,7 @@ pub fn analizar(datos: &[u8]) -> Result<Analisis, Error> {
             }
         }
     }
-    Ok(Analisis {
+    Analisis {
         formato,
         pistas_ia,
         bloques_c2pa: p.bloques_c2pa,
@@ -243,16 +269,24 @@ pub fn analizar(datos: &[u8]) -> Result<Analisis, Error> {
         privados,
         metadatos: p.metadatos,
         info: Info {
-            camara: descripcion.camara,
+            camara: descripcion.camara.or(p.camara),
             objetivo: descripcion.objetivo,
-            fecha: descripcion.fecha,
+            fecha: descripcion.fecha.or(p.fecha),
             c2pa,
             tipo_ia,
             gps,
             serie,
             autor,
         },
-    })
+    }
+}
+
+/// Primeros bytes de un archivo, para saber qué es sin leerlo entero.
+fn formato_archivo(archivo: &mut fs::File) -> Result<Formato, Error> {
+    let mut cabecera = [0u8; 32];
+    let n = archivo.read(&mut cabecera)?;
+    archivo.seek(SeekFrom::Start(0))?;
+    Formato::detectar(&cabecera[..n]).ok_or(Error::NoSoportado)
 }
 
 /// Orientación EXIF de la foto (1 si no hay).
@@ -283,6 +317,12 @@ pub fn limpiar(datos: &[u8], opciones: Opciones) -> Result<(Vec<u8>, Analisis), 
         (Formato::Png, true) => png::limpiar_todo(datos)?,
         (Formato::Webp, true) => webp::limpiar_todo(datos)?,
         (Formato::Heif, true) => heif::limpiar_todo(datos)?,
+        (Formato::Mp4 | Formato::Mov, _) => {
+            let parches = video::escanear(&mut Cursor::new(datos))?.parches(opciones);
+            let mut salida = datos.to_vec();
+            video::aplicar(&mut salida, &parches)?;
+            salida
+        }
     };
     let despues = analizar(&salida)?;
     if despues.necesita_limpieza(opciones) {
@@ -312,6 +352,13 @@ pub fn ruta_destino(origen: &Path, destino: Destino, subcarpeta: &str) -> PathBu
 }
 
 pub fn analizar_archivo(ruta: &Path) -> Result<Analisis, Error> {
+    let mut archivo = fs::File::open(ruta)?;
+    let formato = formato_archivo(&mut archivo)?;
+    if formato.es_video() {
+        // Los videos no se cargan enteros: solo sus cajas de metadatos.
+        return Ok(de_partes(formato, video::escanear(&mut io::BufReader::new(archivo))?.partes));
+    }
+    drop(archivo);
     analizar(&fs::read(ruta)?)
 }
 
@@ -323,6 +370,11 @@ pub fn limpiar_archivo(
     subcarpeta: &str,
     opciones: Opciones,
 ) -> Result<(Analisis, PathBuf), Error> {
+    let mut archivo = fs::File::open(ruta)?;
+    if formato_archivo(&mut archivo)?.es_video() {
+        return limpiar_video(ruta, archivo, destino, subcarpeta, opciones);
+    }
+    drop(archivo);
     let datos = fs::read(ruta)?;
     let (limpio, antes) = limpiar(&datos, opciones)?;
     let salida = ruta_destino(ruta, destino, subcarpeta);
@@ -338,6 +390,58 @@ pub fn limpiar_archivo(
     if let Err(e) = fs::write(&temporal, &limpio).and_then(|_| fs::rename(&temporal, &salida)) {
         let _ = fs::remove_file(&temporal);
         return Err(e.into());
+    }
+    Ok((antes, salida))
+}
+
+/// Videos: se copia el archivo a un temporal, se escriben los parches sobre la
+/// copia, se verifica y se renombra. El video nunca se carga entero.
+fn limpiar_video(
+    ruta: &Path,
+    archivo: fs::File,
+    destino: Destino,
+    subcarpeta: &str,
+    opciones: Opciones,
+) -> Result<(Analisis, PathBuf), Error> {
+    let formato = {
+        let mut a = archivo.try_clone()?;
+        formato_archivo(&mut a)?
+    };
+    let escaneo = video::escanear(&mut io::BufReader::new(archivo))?;
+    let parches = escaneo.parches(opciones);
+    let antes = de_partes(formato, escaneo.partes);
+    // Igual que con las fotos: si no hay nada que quitar, la copia queda idéntica.
+    let parches = if antes.necesita_limpieza(opciones) { parches } else { Vec::new() };
+    let salida = ruta_destino(ruta, destino, subcarpeta);
+    if !antes.necesita_limpieza(opciones) && destino == Destino::Sobrescribir {
+        return Ok((antes, salida));
+    }
+    if let Some(carpeta) = salida.parent() {
+        fs::create_dir_all(carpeta)?;
+    }
+    let mut temporal = salida.clone().into_os_string();
+    temporal.push(".tigrito.tmp");
+    let temporal = PathBuf::from(temporal);
+    let resultado = (|| -> Result<(), Error> {
+        fs::copy(ruta, &temporal)?;
+        let mut copia = fs::OpenOptions::new().read(true).write(true).open(&temporal)?;
+        for p in &parches {
+            copia.seek(SeekFrom::Start(p.posicion))?;
+            copia.write_all(&p.bytes)?;
+        }
+        copia.sync_all()?;
+        copia.seek(SeekFrom::Start(0))?;
+        let despues = de_partes(formato, video::escanear(&mut io::BufReader::new(&mut copia))?.partes);
+        drop(copia);
+        if despues.necesita_limpieza(opciones) {
+            return Err(Error::Verificacion);
+        }
+        fs::rename(&temporal, &salida)?;
+        Ok(())
+    })();
+    if let Err(e) = resultado {
+        let _ = fs::remove_file(&temporal);
+        return Err(e);
     }
     Ok((antes, salida))
 }

@@ -1,6 +1,6 @@
 [package]
 name = "tigrito"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Quita las Content Credentials (C2PA) y la marca de IA de tus fotos sin recomprimirlas"
@@ -29,3 +29,7 @@ codegen-units = 1
 
 [target."cfg(windows)".build-dependencies]
 winresource = "0.1.34"
+
+[features]
+# Versión para la Microsoft Store: sin aviso de versión nueva (lo hace la tienda).
+tienda = []

@@ -362,12 +362,12 @@ pub const ES: Textos = Textos {
     subcarpeta: "sin-ia",
     agregar_fotos: "Agregar fotos",
     agregar_carpeta: "Agregar carpeta",
-    filtro_fotos: "Fotos",
+    filtro_fotos: "Fotos y videos",
     modo_claro: "Modo claro",
     modo_oscuro: "Modo oscuro",
     nueva_version: "Nueva versión",
     vacio_titulo: "Suelta tus fotos aquí",
-    vacio_ayuda: "O usa «Agregar fotos» o «Agregar carpeta». JPG, PNG, WebP y HEIC.",
+    vacio_ayuda: "O usa «Agregar fotos» o «Agregar carpeta». JPG, PNG, WebP, HEIC y videos MP4/MOV.",
     vacio_explicacion: "Tigrito quita las Content Credentials (C2PA) y la marca de IA\n\
                         que Instagram usa para la etiqueta «Información de IA».\n\
                         La imagen no se recomprime.",
@@ -499,12 +499,12 @@ pub const EN: Textos = Textos {
     subcarpeta: "no-ai",
     agregar_fotos: "Add photos",
     agregar_carpeta: "Add folder",
-    filtro_fotos: "Photos",
+    filtro_fotos: "Photos and videos",
     modo_claro: "Light mode",
     modo_oscuro: "Dark mode",
     nueva_version: "New version",
     vacio_titulo: "Drop your photos here",
-    vacio_ayuda: "Or use “Add photos” or “Add folder”. JPG, PNG, WebP and HEIC.",
+    vacio_ayuda: "Or use “Add photos” or “Add folder”. JPG, PNG, WebP, HEIC and MP4/MOV videos.",
     vacio_explicacion: "Tigrito removes Content Credentials (C2PA) and the AI mark\n\
                         that Instagram uses for its “AI info” label.\n\
                         The image is not recompressed.",
@@ -636,12 +636,12 @@ pub const PT: Textos = Textos {
     subcarpeta: "sem-ia",
     agregar_fotos: "Adicionar fotos",
     agregar_carpeta: "Adicionar pasta",
-    filtro_fotos: "Fotos",
+    filtro_fotos: "Fotos e vídeos",
     modo_claro: "Modo claro",
     modo_oscuro: "Modo escuro",
     nueva_version: "Nova versão",
     vacio_titulo: "Solte suas fotos aqui",
-    vacio_ayuda: "Ou use «Adicionar fotos» ou «Adicionar pasta». JPG, PNG, WebP e HEIC.",
+    vacio_ayuda: "Ou use «Adicionar fotos» ou «Adicionar pasta». JPG, PNG, WebP, HEIC e vídeos MP4/MOV.",
     vacio_explicacion: "O Tigrito remove as Content Credentials (C2PA) e a marca de IA\n\
                         que o Instagram usa para o rótulo «Informações de IA».\n\
                         A imagem não é recomprimida.",
@@ -773,12 +773,12 @@ pub const FR: Textos = Textos {
     subcarpeta: "sans-ia",
     agregar_fotos: "Ajouter des photos",
     agregar_carpeta: "Ajouter un dossier",
-    filtro_fotos: "Photos",
+    filtro_fotos: "Photos et vidéos",
     modo_claro: "Mode clair",
     modo_oscuro: "Mode sombre",
     nueva_version: "Nouvelle version",
     vacio_titulo: "Déposez vos photos ici",
-    vacio_ayuda: "Ou utilisez « Ajouter des photos » ou « Ajouter un dossier ». JPG, PNG, WebP et HEIC.",
+    vacio_ayuda: "Ou utilisez « Ajouter des photos » ou « Ajouter un dossier ». JPG, PNG, WebP, HEIC et vidéos MP4/MOV.",
     vacio_explicacion: "Tigrito supprime les Content Credentials (C2PA) et la marque d'IA\n\
                         qu'Instagram utilise pour l'étiquette « Infos IA ».\n\
                         L'image n'est pas recompressée.",
@@ -910,12 +910,12 @@ pub const DE: Textos = Textos {
     subcarpeta: "ohne-ki",
     agregar_fotos: "Fotos hinzufügen",
     agregar_carpeta: "Ordner hinzufügen",
-    filtro_fotos: "Fotos",
+    filtro_fotos: "Fotos und Videos",
     modo_claro: "Heller Modus",
     modo_oscuro: "Dunkler Modus",
     nueva_version: "Neue Version",
     vacio_titulo: "Fotos hier ablegen",
-    vacio_ayuda: "Oder „Fotos hinzufügen“ bzw. „Ordner hinzufügen“ verwenden. JPG, PNG, WebP und HEIC.",
+    vacio_ayuda: "Oder „Fotos hinzufügen“ bzw. „Ordner hinzufügen“ verwenden. JPG, PNG, WebP, HEIC und MP4/MOV-Videos.",
     vacio_explicacion: "Tigrito entfernt die Content Credentials (C2PA) und die KI-Markierung,\n\
                         die Instagram für das Label „KI-Info“ verwendet.\n\
                         Das Bild wird nicht neu komprimiert.",
@@ -1047,12 +1047,12 @@ pub const IT: Textos = Textos {
     subcarpeta: "senza-ia",
     agregar_fotos: "Aggiungi foto",
     agregar_carpeta: "Aggiungi cartella",
-    filtro_fotos: "Foto",
+    filtro_fotos: "Foto e video",
     modo_claro: "Modalità chiara",
     modo_oscuro: "Modalità scura",
     nueva_version: "Nuova versione",
     vacio_titulo: "Trascina qui le tue foto",
-    vacio_ayuda: "Oppure usa «Aggiungi foto» o «Aggiungi cartella». JPG, PNG, WebP e HEIC.",
+    vacio_ayuda: "Oppure usa «Aggiungi foto» o «Aggiungi cartella». JPG, PNG, WebP, HEIC e video MP4/MOV.",
     vacio_explicacion: "Tigrito rimuove le Content Credentials (C2PA) e il contrassegno IA\n\
                         che Instagram usa per l'etichetta «Info IA».\n\
                         L'immagine non viene ricompressa.",

@@ -25,7 +25,7 @@ Tigrito quita esas dos marcas. **No toca la imagen:** los datos de los píxeles 
 
 ## Funciones
 
-- **JPG, PNG, WebP y HEIC/HEIF/AVIF.**
+- **Fotos JPG, PNG, WebP y HEIC/HEIF/AVIF, y videos MP4/MOV.** Los videos no se cargan enteros en memoria: solo se leen sus metadatos, así que un video de varios GB se limpia en segundos.
 - **Detalles de cada foto:** haz clic en una foto para ver una vista previa y lo que encontró Tigrito: cuántas ediciones firmadas tienen las Content Credentials, qué herramienta las dejó (por ejemplo *Generate Fill*) y quién las firmó (por ejemplo *Adobe Firefly*).
 - **Historial de ediciones:** una línea de tiempo con cada edición registrada en las Content Credentials, con fecha y hora.
 - **Antes y después:** ves qué se quitará y qué se conserva (ubicación, número de serie, autor, cámara, objetivo, fecha). Después de limpiar, lo quitado aparece tachado.
@@ -39,7 +39,9 @@ Tigrito quita esas dos marcas. **No toca la imagen:** los datos de los píxeles 
 - **Aviso de versión nueva:** si hay una versión más reciente en GitHub, aparece un enlace discreto arriba. Se puede desactivar en la configuración.
 - **Configuración** (icono de engranaje): idioma de la interfaz (automático o uno de los seis), **Limpiar al soltar** (modo un clic: las fotos se limpian en cuanto las agregas) y el aviso de versión nueva.
 - **Resultado verificado:** después de limpiar, Tigrito vuelve a leer cada foto y confirma que ya no tiene la marca que leen Instagram, Facebook y Threads. En GitHub, cada cambio se comprueba además con `c2patool`, el lector oficial de C2PA, en fotos firmadas reales (Adobe, Nikon y un Pixel vía Truepic), y una tarea mensual lo repite con los archivos de prueba de C2PA más recientes.
-- **En el celular:** la web se puede instalar como app en Android (Chrome → Instalar app) y luego enviar fotos a Tigrito desde el menú **Compartir** de la galería.
+- **Plugin para Lightroom Classic:** el instalador lo puede agregar (se marca solo si tienes Lightroom Classic). En la ventana **Exportar**, en **Acciones de posprocesamiento**, agrega **Quitar la marca de IA (Tigrito)** y elige el nivel: cada foto sale limpia al exportar, sin un paso extra. Para Mac o la versión portable está suelto en [`tigrito-lightroom.zip`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-lightroom.zip) (Archivo → Administrador de plugins → Añadir).
+- **En el celular:** la web se puede instalar como app en Android (Chrome → Instalar app) y luego enviar fotos a Tigrito desde el menú **Compartir** de la galería. En iPhone, abre la web en Safari, elige tus fotos y, al terminar, toca **Compartir** para guardarlas en Fotos o mandarlas a Instagram.
+- **Modo sin ventana**, para usarlo desde otros programas o scripts: `tigrito --limpiar [--nivel 0|1|2] [--reemplazar] archivo…` (devuelve 0 si todo salió bien y 1 si algún archivo falló).
 - Recuerda dónde guardar y si la limpieza de privacidad está activada.
 
 ## Uso
@@ -64,7 +66,7 @@ Solo se guardan las fotos que tenían algo que quitar. Al agregar una carpeta no
 | macOS (Apple Silicon e Intel) | [`tigrito-macos.zip`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-macos.zip) |
 | Linux | [`tigrito-linux-x64.tar.gz`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-linux-x64.tar.gz) |
 
-El instalador se instala solo para tu usuario (no pide permisos de administrador), agrega Tigrito al menú Inicio y puede agregar **Limpiar con Tigrito** al clic derecho de fotos y carpetas. Se desinstala desde Configuración de Windows → Aplicaciones.
+El instalador se instala solo para tu usuario (no pide permisos de administrador), agrega Tigrito al menú Inicio y puede agregar **Limpiar con Tigrito** al clic derecho de fotos y carpetas, y el plugin para Lightroom Classic. Se desinstala desde Configuración de Windows → Aplicaciones.
 
 ### La primera vez que lo abres
 
@@ -82,10 +84,11 @@ Cada formato guarda los metadatos de una forma distinta:
 | PNG | bloque `caBX` | bloque `iTXt` | bloque `eXIf` |
 | WebP | bloque `C2PA` | bloque `XMP ` | bloque `EXIF` |
 | HEIC/AVIF | caja `uuid` | dentro del archivo | dentro del archivo |
+| MP4/MOV | caja `uuid` | caja `uuid` o `moov/udta/XMP_` | — (ubicación en `©xyz` y en las claves de QuickTime) |
 
 Tigrito borra los bloques C2PA, quita `DigitalSourceType` del XMP solo si su valor indica IA (`trainedAlgorithmicMedia`, `compositeWithTrainedAlgorithmicMedia`, `algorithmicMedia`, `compositeSynthetic`) y, con la limpieza de privacidad, quita las entradas de GPS, número de serie y autor del EXIF y del XMP.
 
-En HEIC/AVIF los datos se referencian por posición, así que no se mueve nada: la caja C2PA se convierte en una caja `free` llena de ceros, y el XMP y el EXIF se limpian en su sitio, con el mismo largo.
+En HEIC/AVIF y en los videos los datos se referencian por posición, así que no se mueve nada: la caja C2PA se convierte en una caja `free` llena de ceros, y el XMP, el EXIF y la ubicación se limpian en su sitio, con el mismo largo. En los videos, la limpieza profunda convierte además en relleno las cajas de metadatos `udta` y `meta`.
 
 Después de limpiar, Tigrito verifica el resultado: lo vuelve a analizar, comprueba que no queda nada y que los datos de imagen son idénticos. Si algo no cuadra, no guarda nada. Escribe primero un archivo temporal y lo renombra al final, para que una foto nunca quede a medias.
 
@@ -101,6 +104,9 @@ El aviso de versión nueva hace una sola consulta a la API de GitHub al abrir la
 | [`src/vista.rs`](src/vista.rs) | Vistas previas (los JPEG se decodifican reducidos) |
 | [`src/textos.rs`](src/textos.rs) | Textos de la interfaz en seis idiomas |
 | [`src/actualizacion.rs`](src/actualizacion.rs) | Aviso de versión nueva |
+| [`lightroom/`](lightroom) | El plugin para Lightroom Classic (Lua) |
+| [`tienda/`](tienda) | El paquete MSIX para la Microsoft Store |
+| [`winget/`](winget) | Genera los manifiestos para `winget` |
 
 ## Compilar
 

@@ -25,7 +25,7 @@ Tigrito removes both. **The image itself is untouched:** the pixel data is copie
 
 ## Features
 
-- **JPG, PNG, WebP and HEIC/HEIF/AVIF.**
+- **JPG, PNG, WebP and HEIC/HEIF/AVIF photos, and MP4/MOV videos.** Videos are never loaded whole into memory: only their metadata is read, so a multi-GB video is cleaned in seconds.
 - **Photo details:** click a photo to see a preview and what Tigrito found: how many signed edits the Content Credentials hold, which tool left them (for example *Generate Fill*), who signed them (for example *Adobe Firefly*).
 - **Edit history:** a timeline of every edit recorded in the Content Credentials, with date and time.
 - **Before and after:** see what will be removed and what is kept (location, serial number, author, camera, lens, date). After cleaning, removed data is shown struck through.
@@ -41,6 +41,9 @@ Tigrito removes both. **The image itself is untouched:** the pixel data is copie
 - **Verified result:** after cleaning, Tigrito reads each photo again and confirms it no longer has the mark Instagram, Facebook and Threads read. In CI, every change is also checked with `c2patool`, the official C2PA reader, on real signed photos (Adobe, Nikon, a Pixel phone via Truepic), and a monthly job repeats it with the latest C2PA test files.
 - **On your phone:** the website can be installed as an app on Android (Chrome → Install app), and then photos can be sent to Tigrito from the gallery's **Share** menu.
 - Remembers where to save and whether privacy cleanup is on.
+- **Lightroom Classic plug-in:** the installer can add it (it is pre-selected when Lightroom Classic is installed). In the **Export** window, under **Post-Process Actions**, add **Remove the AI mark (Tigrito)** and pick the level: every photo comes out clean on export, with no extra step. For Mac or the portable version it is available on its own as [`tigrito-lightroom.zip`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-lightroom.zip) (File → Plug-in Manager → Add).
+- **iPhone:** open the website in Safari, pick your photos and, when done, tap **Share** to save them to Photos or send them to Instagram.
+- **Headless mode**, for other programs or scripts: `tigrito --limpiar [--nivel 0|1|2] [--reemplazar] file…` (exits with 0 if everything went well and 1 if any file failed).
 
 ## Usage
 
@@ -64,7 +67,7 @@ Only photos that had something to remove are saved. Adding a folder does not inc
 | macOS (Apple Silicon and Intel) | [`tigrito-macos.zip`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-macos.zip) |
 | Linux | [`tigrito-linux-x64.tar.gz`](https://github.com/OberonRey/Tigrito/releases/latest/download/tigrito-linux-x64.tar.gz) |
 
-The installer installs for your user only (no administrator rights needed), adds Tigrito to the Start menu and can add **Clean with Tigrito** to the right-click menu of photos and folders. Uninstall it from Windows Settings → Apps.
+The installer installs for your user only (no administrator rights needed), adds Tigrito to the Start menu and can add **Clean with Tigrito** to the right-click menu of photos and folders, plus the Lightroom Classic plug-in. Uninstall it from Windows Settings → Apps.
 
 ### Opening it for the first time
 
@@ -82,10 +85,11 @@ Each format stores metadata differently:
 | PNG | `caBX` chunk | `iTXt` chunk | `eXIf` chunk |
 | WebP | `C2PA` chunk | `XMP ` chunk | `EXIF` chunk |
 | HEIC/AVIF | `uuid` box | inside the file | inside the file |
+| MP4/MOV | `uuid` box | `uuid` box or `moov/udta/XMP_` | — (location in `©xyz` and QuickTime keys) |
 
 Tigrito removes the C2PA blocks, removes `DigitalSourceType` from the XMP only when its value means AI (`trainedAlgorithmicMedia`, `compositeWithTrainedAlgorithmicMedia`, `algorithmicMedia`, `compositeSynthetic`) and, with privacy cleanup, removes the GPS, serial number and author entries from EXIF and XMP.
 
-In HEIC/AVIF, data is referenced by absolute position, so nothing is moved: the C2PA box becomes a zero-filled `free` box and the XMP and EXIF are cleaned in place, keeping their length.
+In HEIC/AVIF and in videos, data is referenced by absolute position, so nothing is moved: the C2PA box becomes a zero-filled `free` box and the XMP, EXIF and location are cleaned in place, keeping their length. In videos, deep clean also turns the `udta` and `meta` metadata boxes into padding.
 
 After cleaning, Tigrito checks the result: it re-analyzes it, makes sure nothing is left and that the image data is identical. If anything is off, nothing is saved. It writes a temporary file first and renames it at the end, so a photo is never left half-written.
 
@@ -101,6 +105,9 @@ The update check sends a single request to the GitHub API at startup (it can be 
 | [`src/vista.rs`](src/vista.rs) | Previews (JPEGs are decoded at reduced size) |
 | [`src/textos.rs`](src/textos.rs) | Interface texts in six languages |
 | [`src/actualizacion.rs`](src/actualizacion.rs) | New version check |
+| [`lightroom/`](lightroom) | The Lightroom Classic plug-in (Lua) |
+| [`tienda/`](tienda) | The MSIX package for the Microsoft Store |
+| [`winget/`](winget) | Generates the `winget` manifests |
 
 ## Building
 

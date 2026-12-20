@@ -43,14 +43,30 @@ jobs:
           & $iscc /Q /DVersion=0.0.0 "/DExe=$env:GITHUB_WORKSPACE\target\debug\tigrito.exe" "/DSalida=$env:RUNNER_TEMP" instalador\tigrito.iss
           if ($LASTEXITCODE -ne 0) { throw "El instalador no compila" }
           $dir = "$env:RUNNER_TEMP\tigrito-instalado"
-          Start-Process "$env:RUNNER_TEMP\tigrito-windows-setup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/NORESTART","/DIR=$dir","/TASKS=contextual" -Wait
+          Start-Process "$env:RUNNER_TEMP\tigrito-windows-setup.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/CURRENTUSER","/NORESTART","/DIR=$dir","/TASKS=contextual,lightroom" -Wait
           if (-not (Test-Path "$dir\tigrito.exe")) { throw "No se instaló tigrito.exe" }
           $clave = "HKCU:\Software\Classes\SystemFileAssociations\.jpg\shell\Tigrito\command"
           if (-not (Test-Path $clave)) { throw "Falta el menú contextual" }
           Write-Host "Comando del menú: $((Get-ItemProperty $clave).'(default)')"
+          $plugin = "$env:APPDATA\Adobe\Lightroom\Modules\Tigrito.lrplugin"
+          if (-not (Test-Path "$plugin\Info.lua")) { throw "No se instaló el plugin de Lightroom" }
+          $ruta = (Get-Content -Raw -Encoding utf8 "$plugin\ruta.txt").Trim([char]0xFEFF).Trim()
+          if ($ruta -ne "$dir\tigrito.exe") { throw "ruta.txt del plugin apunta a '$ruta'" }
+          Write-Host "Plugin de Lightroom: $ruta"
+          # El modo sin ventana que usa el plugin responde con un código de salida.
+          & "$dir\tigrito.exe" --limpiar --reemplazar "$env:RUNNER_TEMP\no-existe.jpg" | Out-Host
+          if ($LASTEXITCODE -ne 1) { throw "El modo sin ventana no informó el error (código $LASTEXITCODE)" }
           Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
           # El desinstalador sigue trabajando desde una copia temporal: se espera a que termine.
           for ($i = 0; $i -lt 30 -and (Test-Path "$dir\tigrito.exe"); $i++) { Start-Sleep -Seconds 1 }
           if (Test-Path "$dir\tigrito.exe") { throw "No se desinstaló" }
           if (Test-Path $clave) { throw "El menú contextual quedó después de desinstalar" }
+          if (Test-Path $plugin) { throw "El plugin de Lightroom quedó después de desinstalar" }
           Write-Host "Instalador OK"
+
+      # Paquete para la Microsoft Store, con una identidad de prueba: makeappx
+      # comprueba el manifiesto.
+      - name: Probar el paquete MSIX
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tienda/crear-msix.ps1 -Exe target\debug\tigrito.exe -Version 0.0.1 -Salida "$env:RUNNER_TEMP\msix"

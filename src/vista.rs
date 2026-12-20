@@ -41,6 +41,12 @@ fn jpeg(datos: &[u8], max: u32) -> Option<(RgbaImage, u32, u32)> {
 }
 
 pub fn miniatura(ruta: &Path, max: u32) -> Option<Miniatura> {
+    // Los videos (y HEIC) no tienen miniatura: no vale la pena leerlos enteros.
+    let mut cabecera = [0u8; 32];
+    let n = std::io::Read::read(&mut std::fs::File::open(ruta).ok()?, &mut cabecera).ok()?;
+    if Formato::detectar(&cabecera[..n]).is_none_or(|f| f.es_video() || f == Formato::Heif) {
+        return None;
+    }
     let datos = std::fs::read(ruta).ok()?;
     let (img, ancho, alto) = match Formato::detectar(&datos)? {
         Formato::Jpeg => jpeg(&datos, max)?,
@@ -49,7 +55,7 @@ pub fn miniatura(ruta: &Path, max: u32) -> Option<Miniatura> {
             let (w, h) = img.dimensions();
             (img, w, h)
         }
-        Formato::Heif => return None,
+        Formato::Heif | Formato::Mp4 | Formato::Mov => return None,
     };
     // Reduce al tamaño pedido manteniendo la proporción.
     let escala = (max as f32 / img.width().max(img.height()) as f32).min(1.0);

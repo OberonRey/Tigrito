@@ -88,6 +88,7 @@
   .lista { list-style: none; margin: 8px 0 0; padding: 0; }
   .lista li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
   .miniatura { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; background: var(--superficie); flex: none; }
+  .miniatura.video { display: grid; place-items: center; color: var(--suave); font-size: 14px; }
   .lista .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; font-size: 15px; }
   .lista .detalle { display: block; font-weight: 500; font-size: 13px; color: var(--tenue); overflow: hidden; text-overflow: ellipsis; }
   .estado { font-size: 13.5px; font-weight: 650; white-space: nowrap; }
@@ -169,11 +170,11 @@
     <p class="bajada" data-t="bajada">Para fotos reales retocadas en Lightroom o Photoshop que Instagram marca como «Información de IA». Directo en tu navegador, sin registrarte y sin perder calidad.</p>
 
     <label class="zona" id="zona">
-      <input type="file" id="archivos" multiple accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.avif,image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif">
+      <input type="file" id="archivos" multiple accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.avif,.mp4,.mov,.m4v,image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,video/mp4,video/quicktime">
       <img src="icono.png" alt="">
       <strong data-t="zona_titulo">Arrastra tus fotos aquí para probar ahora</strong>
       <span class="sub" data-t="zona_sub">o haz clic para elegirlas desde tu equipo</span>
-      <span class="formatos" data-t="zona_formatos">JPG, PNG, WebP y HEIC · sin límite de tamaño</span>
+      <span class="formatos" data-t="zona_formatos">JPG, PNG, WebP, HEIC, MP4 y MOV · nada se sube</span>
       <span class="local">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 7V5a4 4 0 1 1 8 0v2h.5A1.5 1.5 0 0 1 14 8.5v5A1.5 1.5 0 0 1 12.5 15h-9A1.5 1.5 0 0 1 2 13.5v-5A1.5 1.5 0 0 1 3.5 7H4Zm2 0h4V5a2 2 0 1 0-4 0v2Z"/></svg>
         <span data-t="local">100% local en tu dispositivo</span>
@@ -194,6 +195,7 @@
         <div class="acciones">
           <button type="button" class="boton principal" id="limpiar"></button>
           <button type="button" class="boton oculto" id="zip"></button>
+          <button type="button" class="boton oculto" id="compartir"></button>
           <button type="button" class="enlace" id="vaciar" data-t="vaciar">Vaciar lista</button>
         </div>
       </div>
@@ -273,7 +275,7 @@
     <p class="aviso" data-t="aviso_firma">La app aún no está firmada: si Windows muestra «Windows protegió su PC», pulsa Más información → Ejecutar de todas formas.</p>
     <div class="descarga celular">
       <h3 data-t="celular_titulo">En el celular</h3>
-      <p data-t="celular_texto">Abre esta página en Chrome para Android y elige «Instalar app» o «Agregar a la pantalla principal». Después podrás compartir fotos desde la galería directo a Tigrito. En iPhone, usa la zona de arriba.</p>
+      <p data-t="celular_texto">Abre esta página en Chrome para Android y elige «Instalar app» o «Agregar a la pantalla principal». Después podrás compartir fotos desde la galería directo a Tigrito. En iPhone, abre la página en Safari, elige tus fotos arriba y, al terminar, toca «Compartir» para guardarlas en Fotos o mandarlas a Instagram.</p>
     </div>
   </section>
 
@@ -302,7 +304,7 @@
   </div>
 </footer>
 
-<script src="i18n.js?v=9"></script>
+<script src="i18n.js?v=10"></script>
 <script>
   // Tamaños reales de las descargas y versión actual (si GitHub responde).
   const tamanos = {};
@@ -327,6 +329,6 @@
   // Web instalable (y destino del menú Compartir en Android).
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
-<script type="module" src="limpiar.js?v=9"></script>
+<script type="module" src="limpiar.js?v=10"></script>
 </body>
 </html>
