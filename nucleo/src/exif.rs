@@ -4,7 +4,7 @@
 //! datos: se quitan las entradas de la tabla (IFD) y se ponen a cero sus valores.
 //! Así ningún desplazamiento del archivo cambia.
 
-use super::{Pista, Privados, xmp::RE_GENERADOR};
+use super::{Pista, Privados, xmp::es_generador};
 
 const GPS_IFD: u16 = 0x8825;
 const EXIF_IFD: u16 = 0x8769;
@@ -191,7 +191,7 @@ pub fn pistas(tiff: &[u8]) -> Vec<Pista> {
     }
     textos
         .into_iter()
-        .filter(|(_, v)| RE_GENERADOR.is_match(v.as_bytes()))
+        .filter(|(campo, v)| es_generador(campo, v))
         .map(|(campo, valor)| Pista { campo: campo.into(), valor })
         .collect()
 }

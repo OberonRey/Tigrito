@@ -34,7 +34,7 @@ async function compartir(fs) {
   }
 }
 
-/** @type {{nombre:string, datos:Uint8Array, url:string, a:any, limpia:Uint8Array|null, verificada:boolean, error:string|null}[]} */
+/** @type {{nombre:string, datos:Uint8Array, url:string, a:any, limpia:Uint8Array|null, despues:any, verificada:boolean, error:string|null}[]} */
 let lista = [];
 let listo = false;
 
@@ -43,8 +43,13 @@ function nivel() {
 }
 
 function pendiente(f) {
-  return f.a && f.a.ok && !f.limpia && f.a.necesita[nivel()];
+  // Si ya está limpia, cuenta lo que le queda: se puede repetir con un nivel mayor.
+  const a = f.limpia ? f.despues : f.a;
+  return !!(a && a.ok && a.necesita[nivel()]);
 }
+
+/** Limpia con el nivel elegido: lista para descargar o compartir. */
+const paraBajar = (f) => !!f.limpia && !pendiente(f);
 
 function textoError(codigo) {
   const c = { no_soportado: "err_no_soportado", danado: "err_danado", verificacion: "err_verificacion", grande: "err_grande" }[codigo];
@@ -89,7 +94,7 @@ function render() {
   const total = lista.length;
   const conMarca = lista.filter((f) => f.a && f.a.ok && f.a.marca && !f.limpia).length;
   const pendientes = lista.filter(pendiente).length;
-  const limpias = lista.filter((f) => f.limpia).length;
+  const limpias = lista.filter(paraBajar).length;
   const errores = lista.filter((f) => f.error || (f.a && !f.a.ok)).length;
   const vars = { total: fotos(total) };
 
@@ -139,7 +144,7 @@ function render() {
     if (f.error) {
       estado.className = "estado error";
       estado.textContent = textoError(f.error);
-    } else if (f.limpia) {
+    } else if (paraBajar(f)) {
       estado.className = f.verificada ? "estado limpia" : "estado marca";
       estado.textContent = f.verificada ? tr("e_limpia") : tr("e_no_verificada");
     } else if (f.a && !f.a.ok) {
@@ -147,7 +152,7 @@ function render() {
       estado.textContent = tr("e_no_leida");
     } else if (pendiente(f)) {
       estado.className = "estado marca";
-      estado.textContent = f.a.marca ? tr("e_marca") : tr("e_datos");
+      estado.textContent = f.a.marca && !f.limpia ? tr("e_marca") : tr("e_datos");
     } else if (conPistas(f.a)) {
       estado.className = "estado marca";
       estado.textContent = tr("e_pistas");
@@ -156,7 +161,7 @@ function render() {
       estado.textContent = tr("e_sin_marca");
     }
     li.append(img, nombre, estado);
-    if (f.limpia) {
+    if (paraBajar(f)) {
       const a = document.createElement("a");
       a.textContent = tr("descargar");
       a.href = "#";
@@ -179,7 +184,7 @@ function render() {
   const zip = $("zip");
   zip.classList.toggle("oculto", limpias < 2);
   zip.textContent = tr("b_zip", { fotos: fotos(limpias) });
-  const hechas = lista.filter((f) => f.limpia);
+  const hechas = lista.filter(paraBajar);
   const botonCompartir = $("compartir");
   botonCompartir.classList.toggle("oculto", hechas.length < 2 || !puedeCompartir(hechas.map(archivoLimpio)));
   botonCompartir.textContent = tr("b_compartir", { fotos: fotos(hechas.length) });
@@ -188,7 +193,7 @@ function render() {
 async function agregar(archivos) {
   const nuevas = [];
   for (const archivo of archivos) {
-    const f = { nombre: archivo.name, datos: null, url: URL.createObjectURL(archivo), a: null, limpia: null, verificada: false, error: null };
+    const f = { nombre: archivo.name, datos: null, url: URL.createObjectURL(archivo), a: null, limpia: null, despues: null, verificada: false, error: null };
     lista.push(f);
     nuevas.push(f);
     render();
@@ -207,7 +212,7 @@ async function agregar(archivos) {
   }
   // Modo un clic: limpiar y descargar en cuanto se sueltan.
   if ($("auto").checked) {
-    const hechas = limpiarTodo();
+    const hechas = limpiarTodo(nuevas);
     if (hechas.length === 1) descargar(hechas[0]);
     else if (hechas.length > 1) descargarZip(hechas);
   }
@@ -215,14 +220,15 @@ async function agregar(archivos) {
 }
 
 /** Limpia las fotos pendientes y comprueba cada resultado volviendo a analizarlo. */
-function limpiarTodo() {
+function limpiarTodo(cuales = lista) {
   const n = nivel();
   const hechas = [];
-  for (const f of lista.filter(pendiente)) {
+  for (const f of cuales.filter(pendiente)) {
     try {
       f.limpia = limpiar(f.datos, n);
-      const despues = JSON.parse(analizar(f.limpia));
-      f.verificada = despues.ok && !despues.marca && !despues.necesita[n];
+      f.despues = JSON.parse(analizar(f.limpia));
+      f.verificada = f.despues.ok && !f.despues.marca && !f.despues.necesita[n];
+      f.error = null;
       hechas.push(f);
     } catch (e) {
       f.error = String(e && e.message ? e.message : e);
@@ -309,7 +315,7 @@ function zip(archivos) {
 
 
 function descargarZip(cuales) {
-  const archivos = (cuales || lista.filter((f) => f.limpia)).map((f) => ({ nombre: f.nombre, datos: f.limpia }));
+  const archivos = (cuales || lista.filter(paraBajar)).map((f) => ({ nombre: f.nombre, datos: f.limpia }));
   bajar(zip(archivos), tr("zip_nombre"));
 }
 
@@ -329,7 +335,7 @@ $("archivos").addEventListener("change", (e) => {
 $("nivel").addEventListener("change", render);
 $("limpiar").addEventListener("click", () => limpiarTodo());
 $("zip").addEventListener("click", () => descargarZip());
-$("compartir").addEventListener("click", () => compartir(lista.filter((f) => f.limpia)));
+$("compartir").addEventListener("click", () => compartir(lista.filter(paraBajar)));
 $("vaciar").addEventListener("click", () => {
   lista.forEach((f) => URL.revokeObjectURL(f.url));
   lista = [];

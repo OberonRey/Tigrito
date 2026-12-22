@@ -2,7 +2,7 @@
 // conexión y recibir fotos desde el menú Compartir de Android.
 // Las fotos compartidas se guardan solo en este dispositivo, el tiempo justo
 // para que la página las lea (después se borran).
-const VERSION = "tigrito-v10";
+const VERSION = "tigrito-v11";
 const BASE = [
   "./", "index.html", "estilo.css", "i18n.js", "limpiar.js", "manifest.webmanifest",
   "wasm/tigrito_web.js", "wasm/tigrito_web_bg.wasm", "icono.png", "icono-256.png",

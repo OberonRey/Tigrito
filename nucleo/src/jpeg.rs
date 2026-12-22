@@ -1,6 +1,6 @@
 //! JPEG: C2PA en segmentos APP11 (JUMBF), XMP y EXIF en segmentos APP1.
 
-use super::{Error, Opciones, Partes, exif, xmp};
+use super::{Error, Opciones, Partes, exif, iptc, xmp};
 
 const FIRMA_XMP: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
 const FIRMA_XMP_EXT: &[u8] = b"http://ns.adobe.com/xmp/extension/\0";
@@ -10,6 +10,7 @@ const CABECERA_XMP_EXT: usize = FIRMA_XMP_EXT.len() + 32 + 4 + 4;
 
 const APP1: u8 = 0xE1;
 const APP11: u8 = 0xEB;
+const APP13: u8 = 0xED;
 const SOS: u8 = 0xDA;
 
 #[derive(Debug, Clone, Copy)]
@@ -110,6 +111,19 @@ fn xmp_extendido(datos: &[u8], segmentos: &[Segmento]) -> Vec<u8> {
     trozos.into_iter().flat_map(|t| t.1.iter().copied()).collect()
 }
 
+fn es_photoshop(datos: &[u8], s: &Segmento) -> bool {
+    s.marcador == APP13 && s.contenido(datos).starts_with(iptc::FIRMA)
+}
+
+/// Bloque de Photoshop completo: puede venir repartido en varios segmentos.
+fn bloque_photoshop(datos: &[u8], segmentos: &[Segmento]) -> Vec<u8> {
+    segmentos
+        .iter()
+        .filter(|s| es_photoshop(datos, s))
+        .flat_map(|s| s.contenido(datos)[iptc::FIRMA.len()..].iter().copied())
+        .collect()
+}
+
 pub fn partes(datos: &[u8]) -> Result<Partes, Error> {
     let (segmentos, pos_sos) = leer_segmentos(datos)?;
     let instancias = instancias_c2pa(datos, &segmentos);
@@ -138,6 +152,10 @@ pub fn partes(datos: &[u8]) -> Result<Partes, Error> {
     if !ext.is_empty() {
         p.xmp.push(ext);
     }
+    let i = iptc::leer(&bloque_photoshop(datos, &segmentos));
+    p.privados = i.privados;
+    p.gps = i.lugar;
+    p.autor = i.autor;
     // Imágenes extra después del final (MPF: mapas de ganancia HDR, profundidad…).
     if fin_imagen(datos, pos_sos)? < datos.len() {
         p.anotar("MPF");
@@ -155,7 +173,7 @@ fn tipo_metadato(marcador: u8, c: &[u8]) -> Option<&'static str> {
         0xE2 if c.starts_with(b"ICC_PROFILE\0") => None,
         0xE2 if c.starts_with(b"MPF\0") => Some("MPF"),
         APP11 => Some("JUMBF"),
-        0xED => Some("IPTC"),
+        APP13 => Some("IPTC"),
         0xEE if c.starts_with(b"Adobe") => None,
         0xE0..=0xEF => Some("APPn"),
         0xFE => Some("COM"),
@@ -242,8 +260,12 @@ pub fn limpiar_todo(datos: &[u8]) -> Result<Vec<u8>, Error> {
 }
 
 fn escribir_app1(salida: &mut Vec<u8>, firma: &[u8], cuerpo: &[u8]) -> Result<(), Error> {
+    escribir_segmento(salida, APP1, firma, cuerpo)
+}
+
+fn escribir_segmento(salida: &mut Vec<u8>, marcador: u8, firma: &[u8], cuerpo: &[u8]) -> Result<(), Error> {
     let largo = u16::try_from(2 + firma.len() + cuerpo.len()).map_err(|_| Error::Verificacion)?;
-    salida.extend_from_slice(&[0xFF, APP1]);
+    salida.extend_from_slice(&[0xFF, marcador]);
     salida.extend_from_slice(&largo.to_be_bytes());
     salida.extend_from_slice(firma);
     salida.extend_from_slice(cuerpo);
@@ -264,9 +286,18 @@ pub fn limpiar(datos: &[u8], opciones: Opciones) -> Result<Vec<u8>, Error> {
     let mut salida = Vec::with_capacity(datos.len());
     salida.extend_from_slice(&datos[..2]);
     let mut exif_hecho = false;
+    // Autor y ubicación en IPTC: el bloque nuevo va donde estaba el primero.
+    let mut photoshop = if privacidad { iptc::limpiar(&bloque_photoshop(datos, &segmentos)) } else { None };
+    let cambia_photoshop = photoshop.is_some();
     for s in &segmentos {
         let c = s.contenido(datos);
         if es_c2pa(datos, s, &instancias) {
+            continue;
+        }
+        if cambia_photoshop && es_photoshop(datos, s) {
+            for trozo in photoshop.take().unwrap_or_default().chunks(65_000) {
+                escribir_segmento(&mut salida, APP13, iptc::FIRMA, trozo)?;
+            }
             continue;
         }
         if s.marcador == APP1 {
@@ -379,6 +410,27 @@ pub(crate) mod tests {
             &con_firma(FIRMA_XMP, br#"<rdf:Description a:b="1"></rdf:Description>"#),
         )]);
         assert_eq!(salida, esperado);
+    }
+
+    #[test]
+    fn quita_autor_y_ciudad_del_iptc() {
+        use crate::iptc::tests::{campo, recurso};
+        let iim = [campo(80, b"Nicolas"), campo(5, b"Boda"), campo(90, b"Olmue")].concat();
+        // Más de 64 KB: Photoshop lo reparte en varios segmentos.
+        let bloque = [recurso(0x040C, &vec![7; 70_000]), recurso(0x0404, &iim)].concat();
+        let mut partes: Vec<_> = bloque.chunks(60_000).map(|c| segmento(APP13, &con_firma(iptc::FIRMA, c))).collect();
+        partes.push(segmento(0xFE, b"comentario"));
+        let datos = jpeg(&partes);
+        let a = analizar(&datos).unwrap();
+        assert!(a.privados.autor && a.privados.gps && !a.tiene_marca());
+        assert_eq!((a.info.autor.as_deref(), a.info.gps.as_deref()), (Some("Nicolas"), Some("Olmue")));
+
+        assert_eq!(limpiar_todo(&datos, SIN_PRIVACIDAD).unwrap().0, datos);
+        let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: true, profunda: false }).unwrap();
+        assert!(!analizar(&salida).unwrap().privados.alguno());
+        for (texto, queda) in [(&b"Nicolas"[..], false), (b"Olmue", false), (b"Boda", true), (b"comentario", true)] {
+            assert_eq!(crate::contiene(&salida, texto), queda);
+        }
     }
 
     #[test]

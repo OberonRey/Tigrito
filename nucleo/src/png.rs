@@ -1,6 +1,6 @@
 //! PNG: C2PA en el bloque `caBX`, XMP en un `iTXt` "XML:com.adobe.xmp" y EXIF en `eXIf`.
 
-use super::{Error, Opciones, Partes, exif, xmp};
+use super::{Error, Opciones, Partes, Pista, exif, xmp};
 
 pub const FIRMA: &[u8] = b"\x89PNG\r\n\x1a\n";
 const CLAVE_XMP: &[u8] = b"XML:com.adobe.xmp";
@@ -48,6 +48,49 @@ fn xmp_de_itxt(datos: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
+/// Límite al descomprimir textos, por si el archivo está hecho para agotar la memoria.
+const MAX_TEXTO: usize = 16 * 1024 * 1024;
+
+/// Clave y texto de un bloque `tEXt`, `zTXt` o `iTXt`.
+fn texto(b: &Bloque) -> Option<(String, String)> {
+    let latin1 = |d: &[u8]| d.iter().map(|&c| c as char).collect::<String>();
+    let descomprimir = |d: &[u8]| miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(d, MAX_TEXTO).ok();
+    let hasta_cero = |d: &[u8]| d.iter().position(|&c| c == 0);
+    let fin = hasta_cero(b.datos)?;
+    let (clave, resto) = (latin1(&b.datos[..fin]), &b.datos[fin + 1..]);
+    let valor = match &b.tipo {
+        // Muchas herramientas escriben UTF-8 aunque el formato diga Latin-1.
+        b"tEXt" => String::from_utf8(resto.to_vec()).unwrap_or_else(|_| latin1(resto)),
+        b"zTXt" => latin1(&descomprimir(resto.get(1..)?)?),
+        b"iTXt" => {
+            let comprimido = *resto.first()? == 1;
+            let resto = resto.get(2..)?;
+            let resto = &resto[hasta_cero(resto)? + 1..]; // idioma
+            let resto = &resto[hasta_cero(resto)? + 1..]; // clave traducida
+            let t = if comprimido { descomprimir(resto)? } else { resto.to_vec() };
+            String::from_utf8_lossy(&t).into_owned()
+        }
+        _ => return None,
+    };
+    Some((clave, valor))
+}
+
+/// Pista de IA en un texto del PNG. Stable Diffusion (AUTOMATIC1111, Forge,
+/// ComfyUI, InvokeAI…) guarda ahí el prompt y los ajustes de la imagen.
+fn pista(clave: &str, valor: &str) -> Option<Pista> {
+    let json = valor.trim_start().starts_with('{');
+    let generacion = match clave {
+        "parameters" => (valor.contains("Steps:") && valor.contains("Sampler:")) || (json && valor.contains("prompt")),
+        "prompt" | "workflow" => json && (valor.contains("class_type") || valor.contains("\"nodes\"")),
+        "invokeai_metadata" | "invokeai_graph" | "sd-metadata" | "Dream" => true,
+        _ => false,
+    };
+    (generacion || xmp::es_generador(clave, valor)).then(|| {
+        let linea = valor.split_whitespace().take(40).collect::<Vec<_>>().join(" ");
+        Pista { campo: clave.to_string(), valor: xmp::recortar(&linea) }
+    })
+}
+
 fn itxt_xmp(xml: &[u8]) -> Vec<u8> {
     let mut v = CLAVE_XMP.to_vec();
     v.extend_from_slice(&[0, 0, 0, 0, 0]); // fin clave, sin comprimir, método, idioma vacío, traducción vacía
@@ -92,6 +135,11 @@ pub fn partes(d: &[u8]) -> Result<Partes, Error> {
     for b in leer_bloques(d)? {
         if let Some(tipo) = tipo_metadato(&b) {
             p.anotar(tipo);
+        }
+        if !b.datos.starts_with(CLAVE_XMP)
+            && let Some((clave, valor)) = texto(&b)
+        {
+            p.pistas.extend(pista(&clave, &valor));
         }
         match &b.tipo {
             b"caBX" => {
@@ -249,6 +297,33 @@ mod tests {
         let esperado =
             png(&[(b"IHDR", vec![0; 13]), (b"iCCP", b"perfil".to_vec()), (b"IDAT", vec![1, 2, 3]), (b"IEND", vec![])]);
         assert_eq!(salida, esperado);
+    }
+
+    #[test]
+    fn detecta_stable_diffusion() {
+        let a1111 = "un gato\nNegative prompt: feo\nSteps: 20, Sampler: Euler a, CFG scale: 7, Model: sd_xl";
+        let comfy = r#"{"3": {"class_type": "KSampler", "inputs": {"steps": 20}}}"#;
+        let bloque = |clave: &str, v: &[u8]| [clave.as_bytes(), v].concat();
+        let comprimido = miniz_oxide::deflate::compress_to_vec_zlib(a1111.as_bytes(), 6);
+        for (tipo, datos, campo) in [
+            (b"tEXt", bloque("parameters\0", a1111.as_bytes()), "parameters"),
+            (b"iTXt", bloque("parameters\0\0\0\0\0", a1111.as_bytes()), "parameters"),
+            (b"zTXt", bloque("parameters\0\0", &comprimido), "parameters"),
+            (b"iTXt", bloque("parameters\0\x01\0\0\0", &comprimido), "parameters"),
+            (b"tEXt", bloque("prompt\0", comfy.as_bytes()), "prompt"),
+            (b"tEXt", bloque("Software\0", b"NovelAI"), "Software"),
+        ] {
+            let datos = png(&[(b"IHDR", vec![0; 13]), (tipo, datos), (b"IEND", vec![])]);
+            let a = analizar(&datos).unwrap();
+            assert_eq!(a.pistas_ia.len(), 1, "{campo}");
+            assert_eq!(a.pistas_ia[0].campo, campo);
+            let (salida, _) = limpiar_todo(&datos, Opciones { privacidad: false, profunda: true }).unwrap();
+            assert!(analizar(&salida).unwrap().pistas_ia.is_empty());
+        }
+        for t in ["Software\0Adobe Photoshop", "parameters\0ISO 100", "prompt\0hola", "Comment\0La profesora", "roto"] {
+            let datos = png(&[(b"IHDR", vec![0; 13]), (b"tEXt", t.as_bytes().to_vec()), (b"IEND", vec![])]);
+            assert!(analizar(&datos).unwrap().pistas_ia.is_empty(), "{t}");
+        }
     }
 
     #[test]

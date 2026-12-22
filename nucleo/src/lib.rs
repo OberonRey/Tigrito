@@ -8,11 +8,12 @@
 //! 2. **`DigitalSourceType` de IPTC en el XMP**, cuando su valor indica IA.
 //!    Instagram/Meta lo leen para la etiqueta "Información de IA".
 //! 3. Con la opción de privacidad: ubicación GPS, números de serie y autor
-//!    (en EXIF y XMP).
+//!    (en EXIF, XMP e IPTC).
 
 mod c2pa;
 mod exif;
 mod heif;
+mod iptc;
 mod jpeg;
 mod png;
 mod video;
@@ -210,6 +211,8 @@ struct Partes {
     autor: Option<String>,
     camara: Option<String>,
     fecha: Option<String>,
+    /// Pistas de IA que no vienen en EXIF ni XMP (por ejemplo, textos de PNG).
+    pistas: Vec<Pista>,
 }
 
 impl Partes {
@@ -259,6 +262,11 @@ fn de_partes(formato: Formato, p: Partes) -> Analisis {
             if !pistas_ia.contains(&pista) {
                 pistas_ia.push(pista);
             }
+        }
+    }
+    for pista in p.pistas {
+        if !pistas_ia.contains(&pista) {
+            pistas_ia.push(pista);
         }
     }
     Analisis {
@@ -362,6 +370,14 @@ pub fn analizar_archivo(ruta: &Path) -> Result<Analisis, Error> {
     analizar(&fs::read(ruta)?)
 }
 
+/// Pone en `copia` la fecha de modificación del original, para que las fotos
+/// limpias se ordenen igual. Si el sistema no lo permite, no pasa nada.
+fn copiar_fecha(original: &Path, copia: &Path) {
+    let _ = fs::metadata(original)
+        .and_then(|m| m.modified())
+        .and_then(|fecha| fs::OpenOptions::new().write(true).open(copia)?.set_modified(fecha));
+}
+
 /// Limpia un archivo. Escribe primero un temporal y lo renombra al final,
 /// para que el original nunca quede a medias.
 pub fn limpiar_archivo(
@@ -387,7 +403,11 @@ pub fn limpiar_archivo(
     let mut temporal = salida.clone().into_os_string();
     temporal.push(".tigrito.tmp");
     let temporal = PathBuf::from(temporal);
-    if let Err(e) = fs::write(&temporal, &limpio).and_then(|_| fs::rename(&temporal, &salida)) {
+    let guardado = fs::write(&temporal, &limpio).and_then(|_| {
+        copiar_fecha(ruta, &temporal);
+        fs::rename(&temporal, &salida)
+    });
+    if let Err(e) = guardado {
         let _ = fs::remove_file(&temporal);
         return Err(e.into());
     }
@@ -436,6 +456,7 @@ fn limpiar_video(
         if despues.necesita_limpieza(opciones) {
             return Err(Error::Verificacion);
         }
+        copiar_fecha(ruta, &temporal);
         fs::rename(&temporal, &salida)?;
         Ok(())
     })();
@@ -460,6 +481,25 @@ mod tests {
         let mut datos = jpeg::tests::jpeg(&[jpeg::tests::segmento(0xE1, b"Exif\0\0datos")]);
         datos.truncate(8);
         assert!(matches!(analizar(&datos), Err(Error::Danado(_))));
+    }
+
+    #[test]
+    fn conserva_la_fecha() {
+        let carpeta = std::env::temp_dir().join(format!("tigrito-fecha-{}", std::process::id()));
+        fs::create_dir_all(&carpeta).unwrap();
+        let fecha = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+        let foto = jpeg::tests::jpeg(&[jpeg::tests::segmento(0xEB, &jpeg::tests::jumbf(1, b"jumd c2pa"))]);
+        for (nombre, datos) in [("a.jpg", foto), ("b.mov", video::tests::mov())] {
+            for destino in [Destino::Subcarpeta, Destino::Sobrescribir] {
+                let ruta = carpeta.join(nombre);
+                fs::write(&ruta, &datos).unwrap();
+                fs::OpenOptions::new().write(true).open(&ruta).unwrap().set_modified(fecha).unwrap();
+                let (_, salida) = limpiar_archivo(&ruta, destino, "limpias", Opciones::default()).unwrap();
+                assert!(!analizar_archivo(&salida).unwrap().tiene_marca());
+                assert_eq!(fs::metadata(&salida).unwrap().modified().unwrap(), fecha, "{nombre} {destino:?}");
+            }
+        }
+        fs::remove_dir_all(&carpeta).unwrap();
     }
 
     /// Prueba con fotos reales: `TIGRITO_FOTOS=<carpeta> cargo test -- --ignored`.

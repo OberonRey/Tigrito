@@ -442,7 +442,12 @@ impl App {
 
     /// ¿Esta foto tiene algo que quitar con las opciones actuales?
     fn pendiente(&self, e: &Estado) -> bool {
-        matches!(e, Estado::Analizada(a) if a.necesita_limpieza(self.opciones()))
+        match e {
+            Estado::Analizada(a) => a.necesita_limpieza(self.opciones()),
+            // Ya limpia, pero con un nivel menor que el elegido ahora.
+            Estado::Limpiada { despues: Some(d), .. } => d.necesita_limpieza(self.opciones()),
+            _ => false,
+        }
     }
 
     /// Agrega archivos o carpetas (las carpetas se leen sin entrar en subcarpetas).
@@ -504,7 +509,8 @@ impl App {
         let t = self.t;
         thread::spawn(move || {
             for (id, ruta) in lista {
-                let estado = match trabajo {
+                // Si un archivo raro hace fallar el análisis, las demás fotos siguen.
+                let hacer = || match trabajo {
                     Trabajo::Analizar => match limpieza::analizar_archivo(&ruta) {
                         Ok(a) => Estado::Analizada(Box::new(a)),
                         Err(e) => Estado::Error(t.error(&e)),
@@ -521,6 +527,8 @@ impl App {
                         }
                     }
                 };
+                let estado = std::panic::catch_unwind(std::panic::AssertUnwindSafe(hacer))
+                    .unwrap_or_else(|_| Estado::Error(t.error(&limpieza::Error::Danado("fallo interno"))));
                 if tx.send((id, estado)).is_err() {
                     return;
                 }
@@ -529,12 +537,18 @@ impl App {
         });
     }
 
-    fn limpiar_pendientes(&mut self, ctx: &egui::Context) {
+    /// Limpia lo pendiente. Con `solo_nuevas` no repite las que ya se limpiaron
+    /// con otro nivel (modo un clic).
+    fn limpiar_pendientes(&mut self, solo_nuevas: bool, ctx: &egui::Context) {
         let opciones = self.opciones();
-        let mut lista = Vec::new();
+        let lista: Vec<(u64, PathBuf)> = self
+            .fotos
+            .iter()
+            .filter(|f| self.pendiente(&f.estado) && !(solo_nuevas && matches!(f.estado, Estado::Limpiada { .. })))
+            .map(|f| (f.id, f.ruta.clone()))
+            .collect();
         for foto in &mut self.fotos {
-            if matches!(&foto.estado, Estado::Analizada(a) if a.necesita_limpieza(opciones)) {
-                lista.push((foto.id, foto.ruta.clone()));
+            if lista.iter().any(|(id, _)| *id == foto.id) {
                 foto.estado = Estado::Limpiando;
             }
         }
@@ -918,7 +932,7 @@ impl App {
                 .corner_radius(CornerRadius::same(10))
                 .min_size(vec2(210.0, 42.0));
                 if ui.add_enabled(activo, boton).clicked() {
-                    self.limpiar_pendientes(ui.ctx());
+                    self.limpiar_pendientes(false, ui.ctx());
                 }
             });
         });
@@ -1412,7 +1426,7 @@ fn fila(
     let (punto, estado, color_estado, ayuda): (Option<Color32>, String, Color32, Option<String>) =
         match &foto.estado {
             Estado::Analizando => (None, t.estado_revisando.into(), p.tenue, None),
-            Estado::Analizada(a) if pendiente => {
+            Estado::Analizada(a) | Estado::Limpiada { despues: Some(a), .. } if pendiente => {
                 let texto = if a.bloques_c2pa > 0 {
                     t.bloques_c2pa(a.bloques_c2pa)
                 } else if a.xmp_ia {
@@ -1622,7 +1636,7 @@ impl eframe::App for App {
         // Modo un clic: cuando ya se revisó todo lo agregado, se limpia solo.
         if self.auto_limpiar && self.auto_pendiente && !self.ocupado() {
             self.auto_pendiente = false;
-            self.limpiar_pendientes(&ctx);
+            self.limpiar_pendientes(true, &ctx);
         }
         #[cfg(not(target_os = "macos"))]
         {
@@ -1697,5 +1711,55 @@ impl eframe::App for App {
                 p.texto,
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    fn esperar(app: &mut App, ctx: &egui::Context) {
+        let inicio = Instant::now();
+        while app.ocupado() {
+            assert!(inicio.elapsed() < Duration::from_secs(20), "no terminó");
+            thread::sleep(Duration::from_millis(5));
+            app.recibir_resultados(ctx);
+        }
+    }
+
+    /// Una foto limpia con «solo la marca» se puede volver a limpiar con un nivel mayor.
+    #[test]
+    fn repite_con_un_nivel_mayor() {
+        let xmp = br#"<x:xmpmeta><rdf:Description exif:GPSLatitude="33,1S" Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"/></x:xmpmeta>"#;
+        let cuerpo = [&b"http://ns.adobe.com/xap/1.0/\0"[..], xmp].concat();
+        let mut foto = vec![0xFF, 0xD8, 0xFF, 0xE1];
+        foto.extend(((cuerpo.len() + 2) as u16).to_be_bytes());
+        foto.extend(cuerpo);
+        foto.extend([0xFF, 0xDA, 0, 2, 1, 2, 3, 0xFF, 0xD9]);
+        let carpeta = std::env::temp_dir().join(format!("tigrito-nivel-{}", std::process::id()));
+        std::fs::create_dir_all(&carpeta).unwrap();
+        let ruta = carpeta.join("a.jpg");
+        std::fs::write(&ruta, foto).unwrap();
+
+        let ctx = egui::Context::default();
+        let mut app = App::new(Idioma::del_sistema().textos(), &ctx);
+        app.agregar(vec![ruta], &ctx);
+        esperar(&mut app, &ctx);
+        app.limpiar_pendientes(false, &ctx);
+        esperar(&mut app, &ctx);
+        assert!(!app.pendiente(&app.fotos[0].estado));
+
+        app.nivel = Nivel::Privados;
+        assert!(app.pendiente(&app.fotos[0].estado));
+        // El modo un clic no repite las que ya estaban limpias.
+        app.limpiar_pendientes(true, &ctx);
+        assert!(!app.ocupado());
+        app.limpiar_pendientes(false, &ctx);
+        esperar(&mut app, &ctx);
+        assert!(!app.pendiente(&app.fotos[0].estado));
+        let Estado::Limpiada { despues: Some(d), .. } = &app.fotos[0].estado else { panic!("no quedó limpia") };
+        assert!(!d.tiene_marca() && !d.privados.alguno());
+        std::fs::remove_dir_all(&carpeta).unwrap();
     }
 }

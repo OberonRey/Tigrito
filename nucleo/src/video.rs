@@ -144,13 +144,14 @@ fn hijas(d: &[u8]) -> Vec<(usize, usize, usize, [u8; 4])> {
         let tipo: [u8; 4] = d[i + 4..i + 8].try_into().unwrap();
         let (largo, cab) = if largo == 1 {
             match d.get(i + 8..i + 16) {
-                Some(b) => (u64::from_be_bytes(b.try_into().unwrap()) as usize, 16),
+                Some(b) => (usize::try_from(u64::from_be_bytes(b.try_into().unwrap())).unwrap_or(usize::MAX), 16),
                 None => break,
             }
         } else {
             (largo, 8)
         };
-        if largo < cab || i + largo > d.len() {
+        // Restando no se desborda aunque el archivo declare un largo absurdo.
+        if largo < cab || largo > d.len() - i {
             break;
         }
         v.push((i, cab, i + largo, tipo));
@@ -451,6 +452,19 @@ pub(crate) mod tests {
             if opciones.quita_privados() {
                 assert!(buscar(&salida, b"+33.4405", 0).is_none());
             }
+        }
+    }
+
+    #[test]
+    fn caja_con_largo_absurdo() {
+        for largo in [u64::MAX, u64::MAX - 100, u32::MAX as u64 + 20] {
+            let mut udta = 1u32.to_be_bytes().to_vec();
+            udta.extend(b"udta");
+            udta.extend(largo.to_be_bytes());
+            udta.extend([0; 32]);
+            let moov = [caja(b"mvhd", &[0; 100]), udta].concat();
+            let datos = [caja(b"ftyp", b"isom\0\0\0\0isomavc1"), caja(b"moov", &moov)].concat();
+            assert!(!analizar(&datos).unwrap().tiene_marca());
         }
     }
 

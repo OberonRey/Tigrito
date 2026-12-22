@@ -39,7 +39,7 @@ fn cajas_c2pa(d: &[u8]) -> Result<Vec<(Range<usize>, usize)>, Error> {
             largo = (d.len() - i) as u64;
         }
         let largo = usize::try_from(largo).map_err(|_| Error::Danado("caja HEIF demasiado grande"))?;
-        if largo < cabecera || i + largo > d.len() {
+        if largo < cabecera || largo > d.len() - i {
             return Err(Error::Danado("caja HEIF inválida"));
         }
         if &d[i + 4..i + 8] == b"uuid" && d.get(i + cabecera..i + cabecera + 16) == Some(&UUID_C2PA) {

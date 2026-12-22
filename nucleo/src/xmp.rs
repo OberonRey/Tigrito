@@ -69,16 +69,30 @@ static PROCEDENCIA: LazyLock<Patrones> = LazyLock::new(|| Patrones::new("provena
 static CAMPOS_TEXTO: LazyLock<Patrones> =
     LazyLock::new(|| Patrones::exactos("CreatorTool|Software|Credit|Source|description|title|Headline|Instructions"));
 
-/// Nombres de generadores y frases que delatan IA en los metadatos.
-pub(crate) static RE_GENERADOR: LazyLock<Regex> = LazyLock::new(|| {
+/// Generadores y frases que delatan IA en cualquier texto, también en títulos
+/// y descripciones que escribe una persona.
+static RE_GENERADOR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(
-        r"(?i)firefly|midjourney|dall[\s\-·]?e|stable[\s\-]?diffusion|openai|chatgpt|gemini|",
-        r"google ai|made with ai|ai[\s\-]generated|generated (?:with|by) ai|generative|",
-        r"generate[\s\-]fill|magic editor|galaxy ai|leonardo\.ai|ideogram|bing image creator|",
-        r"copilot|sora|nano banana|grok"
+        r"(?i)\b(?:adobe firefly|midjourney|dall[\-·]e|dall[\s\-·]?e[\s\-]?[23]|stable[\s\-]?diffusion|openai|",
+        r"chatgpt|google gemini|google ai|made with ai|ai[\s\-]generated|generated (?:with|by) ai|",
+        r"generative (?:ai|fill|expand|remove)|generate[\s\-]fill|magic editor|galaxy ai|leonardo\.ai|",
+        r"bing image creator|nano banana|novelai|comfyui|invokeai|automatic1111)\b"
     ))
     .unwrap()
 });
+
+/// Nombres que también son palabras o nombres de persona ("Sora", "Gemini"):
+/// solo cuentan en los campos donde un programa escribe su propio nombre.
+static RE_PROGRAMA: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(?:firefly|gemini|dall[\s\-·]?e|generative|ideogram|copilot|sora|grok)\b").unwrap()
+});
+
+/// ¿El texto de este campo nombra un generador de IA?
+pub(crate) fn es_generador(campo: &str, texto: &str) -> bool {
+    const DE_PROGRAMA: [&str; 4] = ["CreatorTool", "Software", "Credit", "Source"];
+    RE_GENERADOR.is_match(texto.as_bytes())
+        || (DE_PROGRAMA.contains(&campo) && RE_PROGRAMA.is_match(texto.as_bytes()))
+}
 
 static RE_ETIQUETAS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]*>").unwrap());
 static RE_VALOR_ATRIBUTO: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"=\s*["']([^"']*)["']"#).unwrap());
@@ -97,7 +111,12 @@ fn texto_de(m: &Match) -> String {
         RE_VALOR_ATRIBUTO.captures(b).map(|c| c[1].to_vec()).unwrap_or_default()
     };
     let t = String::from_utf8_lossy(&valor).split_whitespace().collect::<Vec<_>>().join(" ");
-    if t.chars().count() > 70 { format!("{}…", t.chars().take(70).collect::<String>()) } else { t }
+    recortar(&t)
+}
+
+/// Deja como mucho 70 caracteres, para mostrarlo en una línea.
+pub(crate) fn recortar(t: &str) -> String {
+    if t.chars().count() > 70 { format!("{}…", t.chars().take(70).collect::<String>()) } else { t.to_string() }
 }
 
 /// Otras pistas de IA que no son la marca oficial: el nombre de un generador
@@ -109,11 +128,11 @@ pub fn pistas(xml: &[u8]) -> Vec<Pista> {
     }
     for m in CAMPOS_TEXTO.coincidencias(xml) {
         let texto = texto_de(&m);
-        if RE_GENERADOR.is_match(texto.as_bytes()) {
-            let campo = RE_NOMBRE
-                .captures(m.as_bytes())
-                .map(|c| String::from_utf8_lossy(&c[1]).into_owned())
-                .unwrap_or_default();
+        let campo = RE_NOMBRE
+            .captures(m.as_bytes())
+            .map(|c| String::from_utf8_lossy(&c[1]).into_owned())
+            .unwrap_or_default();
+        if es_generador(&campo, &texto) {
             v.push(Pista { campo, valor: texto });
         }
     }
@@ -245,6 +264,26 @@ mod tests {
         assert!(tiene_ia(XML.as_bytes()));
         assert_eq!(valor_ia(XML.as_bytes()).as_deref(), Some("compositeWithTrainedAlgorithmicMedia"));
         assert_eq!(privados(XML.as_bytes()), Privados { gps: true, serie: true, autor: true });
+    }
+
+    #[test]
+    fn palabras_normales_no_son_pistas() {
+        for t in ["Retrato de la profesora", "Asesora de imagen", "Sora y Martín", "Constelación Gemini", "dalle montagne"] {
+            assert!(!es_generador("Headline", t), "{t}");
+        }
+        for t in ["La profesora", "Resource Center"] {
+            assert!(!es_generador("Credit", t), "{t}");
+        }
+        for (campo, t) in [
+            ("Software", "Sora"),
+            ("Credit", "Made with Google AI"),
+            ("CreatorTool", "Gemini 3"),
+            ("CreatorTool", "DALL E"),
+            ("Headline", "Made in Midjourney v7"),
+            ("description", "DALL·E 3 portrait"),
+        ] {
+            assert!(es_generador(campo, t), "{campo}: {t}");
+        }
     }
 
     #[test]
